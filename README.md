@@ -144,7 +144,12 @@ Add `-Doptimize=ReleaseSafe` before `--` to evaluate that build. Layout timings 
 | `evaluation/` | Frozen December 6 reports, the baseline archive, and the 8 December check |
 | `STATUS.md` | Development record |
 | `Semantic Memory Operating System (SMOS).docx` | Specification |
+| `LICENSE` | Apache License 2.0 |
 
 ## Author
 
-Damian Palumbo. The prototype and the December 2026 specification were prepared as one project. The December 6 reports are the Phase 1 measurement. Later kernel edits are recorded in the unit suite and in the 8 December check.
+Damian Arthur Palumbo. The prototype and the December 2026 specification were prepared as one project. The December 6 reports are the Phase 1 measurement. Later kernel edits are recorded in the unit suite and in the 8 December check.
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Damian Arthur Palumbo.
