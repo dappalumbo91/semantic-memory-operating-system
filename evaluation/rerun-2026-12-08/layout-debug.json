@@ -1,0 +1,1028 @@
+{
+  "protocol": "SMOS Phase 1 layout comparison",
+  "protocol_sha256": "1a5bf18b2a73bca66890c93dfb15b309edd7d5bbe7327fde82914dd5ab9c07e9",
+  "kernel_source_sha256": "e98624ac96c0d0e81a2f27da4f64437865e220baeaf677300010a752093645d7",
+  "layouts_source_sha256": "ee50ddc794ba7071f584b27bc852239be6af2ba550b926d6b82c69c32ce2bf46",
+  "runner_source_sha256": "f9d855394d33e62c9d27e9285399c514b00acb40fdb39f571668e41413b09038",
+  "timestamp_unix_seconds": 1796710257,
+  "zig_version": "0.15.2",
+  "target_os": "windows",
+  "target_arch": "x86_64",
+  "optimize": "Debug",
+  "logical_cpus": 16,
+  "environment": {
+    "pin_cpu": 2,
+    "affinity_set": true,
+    "priority_raised": true,
+    "timer_frequency_hz": 10000000,
+    "workstation_isolated": false
+  },
+  "edge_record_bytes": 96,
+  "reference": "Section 14, layout comparison (Phase 1); Section 11.15, edge storage layout; Section 10, memory access traces for simulation",
+  "scope": "Compares two edge layouts on the work the layout determines: applying batches of edge inserts and removals (updates), listing one object's outgoing or incoming edges (LIST_NEIGHBORS, all relations), and compaction. The base-and-delta layout is the Kernel's design (Section 11.15). It is timed through an in-process model, BaseDelta in layouts.zig, and not through the Kernel, because every Kernel call also does work outside the layout (transactions, the journal, validation, views and budgets, the relation and name indexes, and visibility checks) that would be included in each timing. The correctness pass holds the model to the Kernel: on the same workload every listing, epoch, compaction decision and layout statistic of the model must equal the Kernel's. The alternative is a gapped array in the manner of packed compressed sparse row storage (PCSR; Wheatman and Xu), Gapped in layouts.zig, written for this comparison. Both layouts store the Kernel's EdgeRecord, whose size is recorded in the report. Neither model has views, row versions, a journal, relation indexes or visibility checks, and neither is integrated into the Kernel. The model reproduces the Kernel's results but not all of its implementation costs, so the comparison concerns the base-and-delta layout as modelled. Three differences are known. To find the rows a compaction step selects, the model keeps a queue of the rows that meet the policy, while the Kernel's compactStep examines every row of both indexes on each step. The model copies a row whose delta block holds no tombstone base row first, while the Kernel always scans newest first through a hidden-edge set and then reverses the result. The model reuses one hidden-edge set across listings, while the Kernel allocates a new set and a new result list for each listing. The Kernel is not timed; it would need these changes to approach the modelled costs.",
+  "layouts": "base_delta_nocompact: the base-and-delta model with every row compacted into one base segment after the load phase and no compaction afterwards, so every later write stays in a delta block. base_delta_compact: the same model with one compaction step under the compaction policy after every update batch, selecting rows as the Kernel's compactStep does; this is the configuration the design intends. In both, UNLINK appends a tombstone record, and a listing of a row whose delta block holds a tombstone filters hidden edges through a hash set, as the Kernel does. gapped: for each direction, one power-of-two array that holds a sentinel slot per object followed by that object's edges in edge-id order, with empty slots between. Leaves are windows of 2^floor(log2(log2 N + 1)) slots of an implicit binary tree over the N slots. A new edge goes after its object's last occupied slot; when the object's region has no empty slot there, the records between that position and the nearest empty slot on either side slide by one, the nearest being the slot whose use moves fewer records, with a tie going to the right. After an insertion, if the leaf that received the edge reaches its upper density bound (3/4 at the root, rising linearly to 1 at the leaves; a density equal to the bound counts as reaching it), the smallest enclosing window whose density is below its own bound is redistributed evenly, and the array doubles only when no window up to the whole array is below its bound. The root's density is examined only through this propagation, so the array can exceed 3/4 density without growing. A removal empties its slot, found by binary search; if the leaf's density then falls strictly below its lower bound (1/4 at the root, falling to 1/8 at the leaves), the smallest enclosing window that is not below its own bound is redistributed, and when the whole array is below 1/4 it halves, or, at its initial size, is redistributed in place. The PCSR reference code also redistributes the leaf after every insertion and has no removal; this implementation follows the standard packed-memory-array rule and redistributes only when a bound is crossed. A gapped array moves records in place, so it cannot answer a view pinned at an earlier epoch (invariant I7) without additional versioning, which is not built; the comparison does not charge it for that.",
+  "workload": "Two sizes, run in the listed order. For each size one workload is generated from seed + size index with std.Random.DefaultPrng (xoshiro256) and used by every configuration and pass. Objects are 1..objects. The load phase inserts load_edges edges in batches of load_batch. The update phase makes updates writes in batches of update_batch; each write is a removal with probability (100 - insert_percent)% when at least one edge committed in an earlier batch is live, choosing uniformly among those edges, and otherwise an insert. Edge and tombstone identifiers are assigned in order from 1, as the Kernel assigns them to a new store. An inserted edge's source is 1 + floor(objects * u^source_skew_power) and its target 1 + floor(objects * u^target_skew_power), each for a fresh uniform u in [0, 1) and capped at objects, so low-numbered objects are hubs; self-edges and parallel edges are allowed. The relation is drawn uniformly from relations, which exclude is-a so that no cycle check applies, and strength and confidence are drawn uniformly from 0.01 to 1.00 in steps of 0.01. After each update batch, reads_per_batch listings are made, alternating outgoing and incoming, each of an object drawn with that direction's skew power, so hubs are listed more often.",
+  "correctness_definition": "Pass C, untimed, per size. Six structures are built side by side from the workload: a reference (for each object and direction, the live edges in edge-id order, kept by appending inserts and deleting removals); base_delta_nocompact; base_delta_compact; gapped; and two Kernel stores, kernel_nocompact and kernel_compact. Each Kernel first creates the objects in transactions of object_chunk objects; then each load or update batch is committed as one transaction through LINK and UNLINK, and every identifier the Kernel assigns is checked against the workload. After the load phase both models and both Kernels compact every row. After each update batch, base_delta_compact and kernel_compact each take one compaction step under the compaction policy, and the batch's reads are listed on all five configurations, the Kernels through NEIGHBORS on a view opened after the batch (all relations, the row index). Each listing is compared with the reference by edge content, ignoring creation epochs, which differ between configurations because compaction steps advance the epoch. At a checkpoint after the load phase and after each of checkpoints equal shares of the update batches, every object's rows in both directions are listed on all five configurations and compared in the same way; the gapped arrays' structure is checked (sentinel slots, region contents and order, element counts, power-of-two sizes); the gapped edge count is compared with the reference; and the layout statistics of each model are compared with its Kernel's. Fidelity: every base-and-delta listing must equal its Kernel's listing exactly, creation epochs included; each model and its Kernel must be at the same epoch after every batch and compaction step; they must agree on whether each compaction step compacted anything; and layoutStats (segments, segment records, retained row versions, delta records) must be equal at every checkpoint. Memory is counted per configuration by a wrapping allocator as the bytes currently allocated, as requested, without allocator overhead, at each checkpoint; after every structure is freed each count must be zero. Planned counts: each fidelity pair makes one epoch check after every load batch, one after the load-phase compaction, and two per update batch (after the batch and after the compaction step); kernel_nocompact compares one compaction decision (the load phase) and kernel_compact one plus one per update batch. The evaluation passes when, at every size, there is no reference mismatch, fidelity mismatch, structure failure, edge-count mismatch or unreleased byte, every planned listing, epoch check and compaction comparison is made, the timed runs reproduce pass C's digests without growing their output buffers, and the traces are reproducible (pass M). A pass shows that the layouts are correct and the model is faithful to the Kernel; it says nothing about which layout is better.",
+  "timing_definition": "Pass T, per size, after pass C. The three layout configurations (not the Kernels) run with std.heap.smp_allocator and no tracing, for warmup rounds and then repetitions rounds; each round runs all three configurations, and the configuration that starts a round rotates by one each round. Each run builds the layout from nothing and times: load (every load batch and then, for both base-and-delta configurations, compaction of every row); update (each update batch, including the compaction step for base_delta_compact, whose time is also reported on its own); reads (each batch's listings into one reused output buffer, folding each listing's length and identifiers into a digest); and a sweep (listing every object's rows in both directions once after the last batch). Before timing, the output buffer is reserved at the capacity the same configuration's buffer reached in pass C, which makes every listing a timed run makes, and written through once, so no timed listing allocates or first-touches it; a run whose buffer grows is counted and fails the evaluation. The timer is read around the compaction step in every configuration, so the timed work is alike, but compaction time is counted only for base_delta_compact; the other configurations report a compaction share of zero. Times come from std.time.Timer, read around each batch's update and around each batch's reads, so each run's totals are sums of per-batch segments; segments shorter than min_timed_segment_ns are counted and reported, with the timer frequency. The read and sweep digests of every run must equal pass C's. Reported per configuration: the median, minimum and maximum across repetitions of load edges per second, updates per second with and without compaction, listings per second, listed records per second and swept records per second, and the raw nanoseconds of every repetition. A Debug build runs one repetition without warm-up; Debug and ReleaseSafe timings are reported but not interpreted. Only ReleaseFast timings are judged.",
+  "hypotheses_definition": "Judged only in the ReleaseFast build, per size, on the ranges across repetitions. A hypothesis that A exceeds B is supported when A's minimum exceeds B's maximum, contradicted when A's maximum is below B's minimum, and inconclusive when the ranges overlap. H1a: base_delta_nocompact updates per second exceed gapped's. H1b: base_delta_compact updates per second, compaction included, exceed gapped's. H2: base_delta_compact listings per second exceed gapped's; the decision rule requires only that H2 is not contradicted. H3: base_delta_compact listings per second exceed base_delta_nocompact's, that is, compaction restores listing speed. H4: base_delta_nocompact updates per second exceed base_delta_compact's with compaction included, that is, compaction costs update throughput. H5: requested bytes per live edge after the last batch, from pass C, reported for every configuration without a verdict.",
+  "decision_rule": "Fixed before any timed run. The comparison favours keeping the base-and-delta layout for Phase 1 ('met') when, at both sizes in the ReleaseFast build, H1a and H1b are supported and H2 is not contradicted. Otherwise the outcome is 'not met' and is reported as a negative or inconclusive result for the layout choice, with the hypotheses that failed. Builds other than ReleaseFast report 'not interpreted'. The rule concerns only the layout comparison, and the base-and-delta layout as modelled rather than the Kernel's implementation of it (see scope); the Phase 1 stop or go decision remains the author's and is not made by this runner.",
+  "trace_definition": "Pass M, on the first size, untimed, after pass T. Each layout configuration is rebuilt with a trace recorder that is inactive during the load phase and the compaction that follows it, and that records the first trace_batches update batches: the updates, the compaction step (base_delta_compact only) and the reads, each counted under its phase. Every access is mapped to 64-byte lines and written as one request per line, '0x<address> R' or '0x<address> W', the memory-trace format read by trace-driven DRAM simulators such as Ramulator. Addresses are logical: each structure receives a fresh line-aligned range from a counter when it is created or reallocated, so a trace does not depend on the process's real addresses and must be identical across runs and builds. Modelled accesses: row metadata; delta blocks, with a reallocation modelled as a copy to the new range; segment arrays; the hidden-edge set, as one metadata byte at the key's home slot per insertion or lookup; and the gapped arrays' slots and sentinel index, where an emptiness probe reads the line that holds the slot's first byte. A gapped redistribution or resize is traced as a read of each occupied slot, a probe of each empty one, and one pass of writes over the window; a compaction as a read of each merged row's metadata, two reads of its records (one to collect tombstones, one to copy), and one write of each new segment and of each changed row's metadata. These are the writes an implementation that writes each slot once would make; the models themselves clear the window first or merge into scratch lists. The caller's output buffer and the scratch buffers used while merging or redistributing are not traced. No cache is modelled; only an immediate repeat of the same line and kind is collapsed. Each trace is recorded twice and the two must be identical, and each batch's read digest must equal pass C's. Traces are written beside the report as <report>.<configuration>.trace, with their SHA-256 and request counts in the report. The DRAM simulation of Section 10 is not run.",
+  "environment_definition": "One workstation, not isolated: other processes, power management, frequency scaling and temperature are not controlled. On Windows the runner raises its process to HIGH_PRIORITY_CLASS and pins its thread to logical processor pin_cpu before pass T, and records whether each call succeeded. The compiler, build mode, operating system, architecture, logical processor count and timer frequency are recorded by the runner; the processor model and memory size are stated with the result and are not measured by the runner.",
+  "not_run": "The DRAM simulation of Section 10 (traces are recorded only); timing of the full Kernel path; integration of either layout into the Kernel; views, retained row versions and pinned reads during timed runs; concurrent readers or writers; relation-filtered listing through the Kernel's relation index; compaction running concurrently with reads; other dynamic graph layouts (for example VCSR, Terrace, adjacency lists or B-trees); hardware performance counters; real data; and any claim about other machines or workloads.",
+  "seed": 1415,
+  "compaction": {
+    "delta_fraction": 0.5,
+    "delta_cap": 32,
+    "max_rows": 4096
+  },
+  "warmup_rounds": 0,
+  "repetitions": 1,
+  "timings_interpreted": false,
+  "passed": true,
+  "decision_rule_outcome": "not interpreted",
+  "failed_hypotheses": [],
+  "correctness_ns": 135990857700,
+  "timing_ns": 6959046800,
+  "elapsed_ns": 143735251300,
+  "sizes": [
+    {
+      "size": "small",
+      "objects": 2000,
+      "load_edges": 16000,
+      "updates": 8000,
+      "inserts": 6382,
+      "removals": 1618,
+      "final_live_edges": 20764,
+      "load_batches": 80,
+      "update_batches": 80,
+      "sampled_listings": 8000,
+      "correctness": {
+        "start_epoch": 4,
+        "planned_sampled_listings": 8000,
+        "planned_swept_listings": 20000,
+        "sampled_records": 715810,
+        "swept_records_at_end": 41528,
+        "checkpoints": 5,
+        "configurations": [
+          {
+            "configuration": "base_delta_nocompact",
+            "sampled_listings": 8000,
+            "swept_listings": 20000,
+            "reference_mismatches": 0,
+            "final_bytes": 5065176,
+            "final_bytes_per_live_edge": 243.94028125602003,
+            "peak_bytes": 8643504,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "base_delta_compact",
+            "sampled_listings": 8000,
+            "swept_listings": 20000,
+            "reference_mismatches": 0,
+            "final_bytes": 8771896,
+            "final_bytes_per_live_edge": 422.45694471200153,
+            "peak_bytes": 8879544,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "gapped",
+            "sampled_listings": 8000,
+            "swept_listings": 20000,
+            "reference_mismatches": 0,
+            "final_bytes": 8055144,
+            "final_bytes_per_live_edge": 387.93796956270467,
+            "peak_bytes": 9628008,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "kernel_nocompact",
+            "sampled_listings": 8000,
+            "swept_listings": 20000,
+            "reference_mismatches": 0,
+            "final_bytes": 16639666,
+            "final_bytes_per_live_edge": 801.3709304565594,
+            "peak_bytes": 18472194,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "kernel_compact",
+            "sampled_listings": 8000,
+            "swept_listings": 20000,
+            "reference_mismatches": 0,
+            "final_bytes": 20316618,
+            "final_bytes_per_live_edge": 978.4539587748026,
+            "peak_bytes": 20700042,
+            "unreleased_bytes": 0
+          }
+        ],
+        "fidelity": [
+          {
+            "model": "base_delta_nocompact",
+            "kernel": "kernel_nocompact",
+            "listings_compared": 28000,
+            "listing_mismatches": 0,
+            "epoch_checks": 241,
+            "epoch_mismatches": 0,
+            "statistics_checks": 5,
+            "statistics_mismatches": 0,
+            "compaction_steps_compared": 1,
+            "compaction_decision_mismatches": 0,
+            "compacting_steps": 1,
+            "final_epoch": 165,
+            "final_statistics": {
+              "segments": 1,
+              "segment_records": 32000,
+              "retained_row_versions": 0,
+              "delta_records": 16000
+            }
+          },
+          {
+            "model": "base_delta_compact",
+            "kernel": "kernel_compact",
+            "listings_compared": 28000,
+            "listing_mismatches": 0,
+            "epoch_checks": 241,
+            "epoch_mismatches": 0,
+            "statistics_checks": 5,
+            "statistics_mismatches": 0,
+            "compaction_steps_compared": 81,
+            "compaction_decision_mismatches": 0,
+            "compacting_steps": 81,
+            "final_epoch": 245,
+            "final_statistics": {
+              "segments": 80,
+              "segment_records": 80842,
+              "retained_row_versions": 0,
+              "delta_records": 7153
+            }
+          }
+        ],
+        "gapped_structure_failures": 0,
+        "gapped_edge_count_mismatches": 0,
+        "gapped_counters": {
+          "slides": 29051,
+          "moved_records": 87408,
+          "redistributions": 7401,
+          "redistributed_slots": 368400,
+          "grows": 6,
+          "shrinks": 0
+        },
+        "gapped_final_slots": [
+          32768,
+          32768
+        ],
+        "memory": [
+          {
+            "update_batches_applied": 0,
+            "live_edges": 16000,
+            "base_delta_nocompact": 3264192,
+            "base_delta_compact": 3297088,
+            "gapped": 8055144,
+            "kernel_nocompact": 13261282,
+            "kernel_compact": 13261282
+          },
+          {
+            "update_batches_applied": 20,
+            "live_edges": 17188,
+            "base_delta_nocompact": 3687864,
+            "base_delta_compact": 4325368,
+            "gapped": 8055144,
+            "kernel_nocompact": 14119026,
+            "kernel_compact": 14724122
+          },
+          {
+            "update_batches_applied": 40,
+            "live_edges": 18400,
+            "base_delta_nocompact": 4159800,
+            "base_delta_compact": 5539720,
+            "gapped": 8055144,
+            "kernel_nocompact": 15020354,
+            "kernel_compact": 16367882
+          },
+          {
+            "update_batches_applied": 60,
+            "live_edges": 19554,
+            "base_delta_nocompact": 4628376,
+            "base_delta_compact": 7017976,
+            "gapped": 8055144,
+            "kernel_nocompact": 15870370,
+            "kernel_compact": 18227498
+          },
+          {
+            "update_batches_applied": 80,
+            "live_edges": 20764,
+            "base_delta_nocompact": 5065176,
+            "base_delta_compact": 8771896,
+            "gapped": 8055144,
+            "kernel_nocompact": 16639666,
+            "kernel_compact": 20316618
+          }
+        ],
+        "read_digest": "e540dccc6c448c62",
+        "sweep_digest": "c1355d12fb0375cf",
+        "examples": [],
+        "passed": true
+      },
+      "timing": [
+        {
+          "configuration": "base_delta_nocompact",
+          "load_edges_per_second": {
+            "median": 1542584.986791616,
+            "min": 1542584.986791616,
+            "max": 1542584.986791616
+          },
+          "updates_per_second": {
+            "median": 2318840.579710145,
+            "min": 2318840.579710145,
+            "max": 2318840.579710145
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 2318840.579710145,
+            "min": 2318840.579710145,
+            "max": 2318840.579710145
+          },
+          "compaction_share_of_update_time": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "listings_per_second": {
+            "median": 108177.69267799288,
+            "min": 108177.69267799288,
+            "max": 108177.69267799288
+          },
+          "listed_records_per_second": {
+            "median": 9679334.274479259,
+            "min": 9679334.274479259,
+            "max": 9679334.274479259
+          },
+          "swept_records_per_second": {
+            "median": 8646442.77415728,
+            "min": 8646442.77415728,
+            "max": 8646442.77415728
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 10372200,
+              "update_ns": 3450000,
+              "compaction_ns": 0,
+              "read_ns": 73952400,
+              "sweep_ns": 4802900,
+              "short_segments": 0
+            }
+          ]
+        },
+        {
+          "configuration": "base_delta_compact",
+          "load_edges_per_second": {
+            "median": 1855244.5444215115,
+            "min": 1855244.5444215115,
+            "max": 1855244.5444215115
+          },
+          "updates_per_second": {
+            "median": 687273.4145461419,
+            "min": 687273.4145461419,
+            "max": 687273.4145461419
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 2439842.6301503554,
+            "min": 2439842.6301503554,
+            "max": 2439842.6301503554
+          },
+          "compaction_share_of_update_time": {
+            "median": 0.718312400130582,
+            "min": 0.718312400130582,
+            "max": 0.718312400130582
+          },
+          "listings_per_second": {
+            "median": 125612.95195147571,
+            "min": 125612.95195147571,
+            "max": 125612.95195147571
+          },
+          "listed_records_per_second": {
+            "median": 11239375.892048229,
+            "min": 11239375.892048229,
+            "max": 11239375.892048229
+          },
+          "swept_records_per_second": {
+            "median": 11830327.892202945,
+            "min": 11830327.892202945,
+            "max": 11830327.892202945
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 8624200,
+              "update_ns": 11640200,
+              "compaction_ns": 8361300,
+              "read_ns": 63687700,
+              "sweep_ns": 3510300,
+              "short_segments": 0
+            }
+          ]
+        },
+        {
+          "configuration": "gapped",
+          "load_edges_per_second": {
+            "median": 718597.2980741592,
+            "min": 718597.2980741592,
+            "max": 718597.2980741592
+          },
+          "updates_per_second": {
+            "median": 883489.784649365,
+            "min": 883489.784649365,
+            "max": 883489.784649365
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 883489.784649365,
+            "min": 883489.784649365,
+            "max": 883489.784649365
+          },
+          "compaction_share_of_update_time": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "listings_per_second": {
+            "median": 640984.5522722902,
+            "min": 640984.5522722902,
+            "max": 640984.5522722902
+          },
+          "listed_records_per_second": {
+            "median": 57352894.04525351,
+            "min": 57352894.04525351,
+            "max": 57352894.04525351
+          },
+          "swept_records_per_second": {
+            "median": 32431081.608746585,
+            "min": 32431081.608746585,
+            "max": 32431081.608746585
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 22265600,
+              "update_ns": 9055000,
+              "compaction_ns": 0,
+              "read_ns": 12480800,
+              "sweep_ns": 1280500,
+              "short_segments": 0
+            }
+          ]
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "H1a",
+          "statement": "base_delta_nocompact updates per second exceed gapped's",
+          "a": "base_delta_nocompact",
+          "a_range": {
+            "median": 2318840.579710145,
+            "min": 2318840.579710145,
+            "max": 2318840.579710145
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 883489.784649365,
+            "min": 883489.784649365,
+            "max": 883489.784649365
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H1b",
+          "statement": "base_delta_compact updates per second, compaction included, exceed gapped's",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 687273.4145461419,
+            "min": 687273.4145461419,
+            "max": 687273.4145461419
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 883489.784649365,
+            "min": 883489.784649365,
+            "max": 883489.784649365
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H2",
+          "statement": "base_delta_compact listings per second exceed gapped's (the decision rule requires only that this is not contradicted)",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 125612.95195147571,
+            "min": 125612.95195147571,
+            "max": 125612.95195147571
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 640984.5522722902,
+            "min": 640984.5522722902,
+            "max": 640984.5522722902
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H3",
+          "statement": "base_delta_compact listings per second exceed base_delta_nocompact's",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 125612.95195147571,
+            "min": 125612.95195147571,
+            "max": 125612.95195147571
+          },
+          "b": "base_delta_nocompact",
+          "b_range": {
+            "median": 108177.69267799288,
+            "min": 108177.69267799288,
+            "max": 108177.69267799288
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H4",
+          "statement": "base_delta_nocompact updates per second exceed base_delta_compact's, compaction included",
+          "a": "base_delta_nocompact",
+          "a_range": {
+            "median": 2318840.579710145,
+            "min": 2318840.579710145,
+            "max": 2318840.579710145
+          },
+          "b": "base_delta_compact",
+          "b_range": {
+            "median": 687273.4145461419,
+            "min": 687273.4145461419,
+            "max": 687273.4145461419
+          },
+          "verdict": "not interpreted"
+        }
+      ],
+      "bytes_per_live_edge": [
+        {
+          "configuration": "base_delta_nocompact",
+          "bytes": 243.94028125602003
+        },
+        {
+          "configuration": "base_delta_compact",
+          "bytes": 422.45694471200153
+        },
+        {
+          "configuration": "gapped",
+          "bytes": 387.93796956270467
+        },
+        {
+          "configuration": "kernel_nocompact",
+          "bytes": 801.3709304565594
+        },
+        {
+          "configuration": "kernel_compact",
+          "bytes": 978.4539587748026
+        }
+      ],
+      "decision_met": null,
+      "failed_hypotheses": []
+    },
+    {
+      "size": "large",
+      "objects": 20000,
+      "load_edges": 200000,
+      "updates": 100000,
+      "inserts": 80187,
+      "removals": 19813,
+      "final_live_edges": 260374,
+      "load_batches": 1000,
+      "update_batches": 1000,
+      "sampled_listings": 100000,
+      "correctness": {
+        "start_epoch": 40,
+        "planned_sampled_listings": 100000,
+        "planned_swept_listings": 200000,
+        "sampled_records": 22397266,
+        "swept_records_at_end": 520748,
+        "checkpoints": 5,
+        "configurations": [
+          {
+            "configuration": "base_delta_nocompact",
+            "sampled_listings": 100000,
+            "swept_listings": 200000,
+            "reference_mismatches": 0,
+            "final_bytes": 63195768,
+            "final_bytes_per_live_edge": 242.71151497461344,
+            "peak_bytes": 102217344,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "base_delta_compact",
+            "sampled_listings": 100000,
+            "swept_listings": 200000,
+            "reference_mismatches": 0,
+            "final_bytes": 180794216,
+            "final_bytes_per_live_edge": 694.3635539646816,
+            "peak_bytes": 181278904,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "gapped",
+            "sampled_listings": 100000,
+            "swept_listings": 200000,
+            "reference_mismatches": 0,
+            "final_bytes": 130686120,
+            "final_bytes_per_live_edge": 501.9169348706092,
+            "peak_bytes": 175760424,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "kernel_nocompact",
+            "sampled_listings": 100000,
+            "swept_listings": 200000,
+            "reference_mismatches": 0,
+            "final_bytes": 217500391,
+            "final_bytes_per_live_edge": 835.3383632774394,
+            "peak_bytes": 219451327,
+            "unreleased_bytes": 0
+          },
+          {
+            "configuration": "kernel_compact",
+            "sampled_listings": 100000,
+            "swept_listings": 200000,
+            "reference_mismatches": 0,
+            "final_bytes": 334743511,
+            "final_bytes_per_live_edge": 1285.6257191578268,
+            "peak_bytes": 336685303,
+            "unreleased_bytes": 0
+          }
+        ],
+        "fidelity": [
+          {
+            "model": "base_delta_nocompact",
+            "kernel": "kernel_nocompact",
+            "listings_compared": 300000,
+            "listing_mismatches": 0,
+            "epoch_checks": 3001,
+            "epoch_mismatches": 0,
+            "statistics_checks": 5,
+            "statistics_mismatches": 0,
+            "compaction_steps_compared": 1,
+            "compaction_decision_mismatches": 0,
+            "compacting_steps": 1,
+            "final_epoch": 2041,
+            "final_statistics": {
+              "segments": 1,
+              "segment_records": 400000,
+              "retained_row_versions": 0,
+              "delta_records": 200000
+            }
+          },
+          {
+            "model": "base_delta_compact",
+            "kernel": "kernel_compact",
+            "listings_compared": 300000,
+            "listing_mismatches": 0,
+            "epoch_checks": 3001,
+            "epoch_mismatches": 0,
+            "statistics_checks": 5,
+            "statistics_mismatches": 0,
+            "compaction_steps_compared": 1001,
+            "compaction_decision_mismatches": 0,
+            "compacting_steps": 998,
+            "final_epoch": 3038,
+            "final_statistics": {
+              "segments": 975,
+              "segment_records": 1752145,
+              "retained_row_versions": 0,
+              "delta_records": 92238
+            }
+          }
+        ],
+        "gapped_structure_failures": 0,
+        "gapped_edge_count_mismatches": 0,
+        "gapped_counters": {
+          "slides": 368686,
+          "moved_records": 1245980,
+          "redistributions": 52137,
+          "redistributed_slots": 4146240,
+          "grows": 6,
+          "shrinks": 0
+        },
+        "gapped_final_slots": [
+          524288,
+          524288
+        ],
+        "memory": [
+          {
+            "update_batches_applied": 0,
+            "live_edges": 200000,
+            "base_delta_nocompact": 40320192,
+            "base_delta_compact": 40697552,
+            "gapped": 130686120,
+            "kernel_nocompact": 145962711,
+            "kernel_compact": 145962711
+          },
+          {
+            "update_batches_applied": 250,
+            "live_edges": 214994,
+            "base_delta_nocompact": 45671832,
+            "base_delta_compact": 71019848,
+            "gapped": 130686120,
+            "kernel_nocompact": 186079127,
+            "kernel_compact": 211053111
+          },
+          {
+            "update_batches_applied": 500,
+            "live_edges": 230134,
+            "base_delta_nocompact": 51464568,
+            "base_delta_compact": 105232280,
+            "gapped": 130686120,
+            "kernel_nocompact": 196757799,
+            "kernel_compact": 250150167
+          },
+          {
+            "update_batches_applied": 750,
+            "live_edges": 245340,
+            "base_delta_nocompact": 57369816,
+            "base_delta_compact": 140677544,
+            "gapped": 130686120,
+            "kernel_nocompact": 207254359,
+            "kernel_compact": 290189935
+          },
+          {
+            "update_batches_applied": 1000,
+            "live_edges": 260374,
+            "base_delta_nocompact": 63195768,
+            "base_delta_compact": 180794216,
+            "gapped": 130686120,
+            "kernel_nocompact": 217500391,
+            "kernel_compact": 334743511
+          }
+        ],
+        "read_digest": "36f83036ebaedf13",
+        "sweep_digest": "bbc61f27f93693ed",
+        "examples": [],
+        "passed": true
+      },
+      "timing": [
+        {
+          "configuration": "base_delta_nocompact",
+          "load_edges_per_second": {
+            "median": 1323009.4495949938,
+            "min": 1323009.4495949938,
+            "max": 1323009.4495949938
+          },
+          "updates_per_second": {
+            "median": 1483866.6597419556,
+            "min": 1483866.6597419556,
+            "max": 1483866.6597419556
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 1483866.6597419556,
+            "min": 1483866.6597419556,
+            "max": 1483866.6597419556
+          },
+          "compaction_share_of_update_time": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "listings_per_second": {
+            "median": 38788.850718935835,
+            "min": 38788.850718935835,
+            "max": 38788.850718935835
+          },
+          "listed_records_per_second": {
+            "median": 8687642.07386297,
+            "min": 8687642.07386297,
+            "max": 8687642.07386297
+          },
+          "swept_records_per_second": {
+            "median": 9973741.618290083,
+            "min": 9973741.618290083,
+            "max": 9973741.618290083
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 151170500,
+              "update_ns": 67391500,
+              "compaction_ns": 0,
+              "read_ns": 2578060400,
+              "sweep_ns": 52211900,
+              "short_segments": 0
+            }
+          ]
+        },
+        {
+          "configuration": "base_delta_compact",
+          "load_edges_per_second": {
+            "median": 1371906.7789343714,
+            "min": 1371906.7789343714,
+            "max": 1371906.7789343714
+          },
+          "updates_per_second": {
+            "median": 332784.4608292722,
+            "min": 332784.4608292722,
+            "max": 332784.4608292722
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 1478502.5725944764,
+            "min": 1478502.5725944764,
+            "max": 1478502.5725944764
+          },
+          "compaction_share_of_update_time": {
+            "median": 0.7749179020735134,
+            "min": 0.7749179020735134,
+            "max": 0.7749179020735134
+          },
+          "listings_per_second": {
+            "median": 44253.029440699676,
+            "min": 44253.029440699676,
+            "max": 44253.029440699676
+          },
+          "listed_records_per_second": {
+            "median": 9911468.71689182,
+            "min": 9911468.71689182,
+            "max": 9911468.71689182
+          },
+          "swept_records_per_second": {
+            "median": 10756256.002974376,
+            "min": 10756256.002974376,
+            "max": 10756256.002974376
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 145782500,
+              "update_ns": 300494800,
+              "compaction_ns": 232858800,
+              "read_ns": 2259732300,
+              "sweep_ns": 48413500,
+              "short_segments": 0
+            }
+          ]
+        },
+        {
+          "configuration": "gapped",
+          "load_edges_per_second": {
+            "median": 499106.84829497617,
+            "min": 499106.84829497617,
+            "max": 499106.84829497617
+          },
+          "updates_per_second": {
+            "median": 577637.0140556415,
+            "min": 577637.0140556415,
+            "max": 577637.0140556415
+          },
+          "updates_per_second_excluding_compaction": {
+            "median": 577637.0140556415,
+            "min": 577637.0140556415,
+            "max": 577637.0140556415
+          },
+          "compaction_share_of_update_time": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "listings_per_second": {
+            "median": 199487.0390278438,
+            "min": 199487.0390278438,
+            "max": 199487.0390278438
+          },
+          "listed_records_per_second": {
+            "median": 44679642.76658999,
+            "min": 44679642.76658999,
+            "max": 44679642.76658999
+          },
+          "swept_records_per_second": {
+            "median": 42289788.692361414,
+            "min": 42289788.692361414,
+            "max": 42289788.692361414
+          },
+          "short_segments": 0,
+          "digest_mismatches": 0,
+          "buffer_growths": 0,
+          "runs": [
+            {
+              "load_ns": 400715800,
+              "update_ns": 173119100,
+              "compaction_ns": 0,
+              "read_ns": 501285700,
+              "sweep_ns": 12313800,
+              "short_segments": 0
+            }
+          ]
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "H1a",
+          "statement": "base_delta_nocompact updates per second exceed gapped's",
+          "a": "base_delta_nocompact",
+          "a_range": {
+            "median": 1483866.6597419556,
+            "min": 1483866.6597419556,
+            "max": 1483866.6597419556
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 577637.0140556415,
+            "min": 577637.0140556415,
+            "max": 577637.0140556415
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H1b",
+          "statement": "base_delta_compact updates per second, compaction included, exceed gapped's",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 332784.4608292722,
+            "min": 332784.4608292722,
+            "max": 332784.4608292722
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 577637.0140556415,
+            "min": 577637.0140556415,
+            "max": 577637.0140556415
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H2",
+          "statement": "base_delta_compact listings per second exceed gapped's (the decision rule requires only that this is not contradicted)",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 44253.029440699676,
+            "min": 44253.029440699676,
+            "max": 44253.029440699676
+          },
+          "b": "gapped",
+          "b_range": {
+            "median": 199487.0390278438,
+            "min": 199487.0390278438,
+            "max": 199487.0390278438
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H3",
+          "statement": "base_delta_compact listings per second exceed base_delta_nocompact's",
+          "a": "base_delta_compact",
+          "a_range": {
+            "median": 44253.029440699676,
+            "min": 44253.029440699676,
+            "max": 44253.029440699676
+          },
+          "b": "base_delta_nocompact",
+          "b_range": {
+            "median": 38788.850718935835,
+            "min": 38788.850718935835,
+            "max": 38788.850718935835
+          },
+          "verdict": "not interpreted"
+        },
+        {
+          "id": "H4",
+          "statement": "base_delta_nocompact updates per second exceed base_delta_compact's, compaction included",
+          "a": "base_delta_nocompact",
+          "a_range": {
+            "median": 1483866.6597419556,
+            "min": 1483866.6597419556,
+            "max": 1483866.6597419556
+          },
+          "b": "base_delta_compact",
+          "b_range": {
+            "median": 332784.4608292722,
+            "min": 332784.4608292722,
+            "max": 332784.4608292722
+          },
+          "verdict": "not interpreted"
+        }
+      ],
+      "bytes_per_live_edge": [
+        {
+          "configuration": "base_delta_nocompact",
+          "bytes": 242.71151497461344
+        },
+        {
+          "configuration": "base_delta_compact",
+          "bytes": 694.3635539646816
+        },
+        {
+          "configuration": "gapped",
+          "bytes": 501.9169348706092
+        },
+        {
+          "configuration": "kernel_nocompact",
+          "bytes": 835.3383632774394
+        },
+        {
+          "configuration": "kernel_compact",
+          "bytes": 1285.6257191578268
+        }
+      ],
+      "decision_met": null,
+      "failed_hypotheses": []
+    }
+  ],
+  "traces": [
+    {
+      "configuration": "base_delta_nocompact",
+      "file": "evaluation/rerun-2026-12-08/layout-debug.json.base_delta_nocompact.trace",
+      "sha256": "ff19eb6fed3cd089eee244950527a75188fd80ef3732c17d4ef2424af70f9205",
+      "batches": 8,
+      "summary": {
+        "requests": 158787,
+        "reads": 151901,
+        "writes": 6886,
+        "update": {
+          "reads": 3693,
+          "writes": 6632
+        },
+        "compaction": {
+          "reads": 0,
+          "writes": 0
+        },
+        "read": {
+          "reads": 148208,
+          "writes": 254
+        },
+        "distinct_lines": 22336,
+        "adjacent_requests": 87645,
+        "text_bytes": 2064231
+      },
+      "identical_on_repeat": true,
+      "digests_match": true,
+      "phases_recorded": true
+    },
+    {
+      "configuration": "base_delta_compact",
+      "file": "evaluation/rerun-2026-12-08/layout-debug.json.base_delta_compact.trace",
+      "sha256": "bed8142324c8e7f6ea24319e5335354d6aef546a79940e513ac32b94e9f43a3e",
+      "batches": 8,
+      "summary": {
+        "requests": 152580,
+        "reads": 141717,
+        "writes": 10863,
+        "update": {
+          "reads": 3643,
+          "writes": 6580
+        },
+        "compaction": {
+          "reads": 10348,
+          "writes": 4129
+        },
+        "read": {
+          "reads": 127726,
+          "writes": 154
+        },
+        "distinct_lines": 26421,
+        "adjacent_requests": 105581,
+        "text_bytes": 1983540
+      },
+      "identical_on_repeat": true,
+      "digests_match": true,
+      "phases_recorded": true
+    },
+    {
+      "configuration": "gapped",
+      "file": "evaluation/rerun-2026-12-08/layout-debug.json.gapped.trace",
+      "sha256": "9385dbca0f2b1e764a843557f1da184a4fcb4d894796906aa17700b809d05deb",
+      "batches": 8,
+      "summary": {
+        "requests": 253159,
+        "reads": 229331,
+        "writes": 23828,
+        "update": {
+          "reads": 71866,
+          "writes": 23828
+        },
+        "compaction": {
+          "reads": 0,
+          "writes": 0
+        },
+        "read": {
+          "reads": 157465,
+          "writes": 0
+        },
+        "distinct_lines": 41674,
+        "adjacent_requests": 187475,
+        "text_bytes": 3291067
+      },
+      "identical_on_repeat": true,
+      "digests_match": true,
+      "phases_recorded": true
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+View isolation evaluation: 20/20 seeds passed; journals identical across runs in 20
+Isolation scripted: 20/20 runs, 20000 reads, 0 mismatches, 0 torn sessions
+Isolation threaded: 20/20 runs, 20000 reads, 0 mismatches, 0 torn sessions
+Control scripted: 20/20 detected, 3805 mismatches, 1824 torn sessions, 0 read-epoch mismatches
+Control threaded: 20/20 detected, 2880 mismatches, 1153 torn sessions, 0 read-epoch mismatches
+Report: evaluation/rerun-2026-12-08/isolation-releasesafe.json

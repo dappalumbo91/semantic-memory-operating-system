@@ -1,0 +1,3 @@
+Replay evaluation: 100/100 seeds passed; schedules identical 100, replay clean 100, perturbations isolated 100, shared-stream control detected 100
+Shared-stream repeats differing 100; completion-order sums differing 71; distinct journals 100
+Report: evaluation/rerun-2026-12-08/replay-debug.json

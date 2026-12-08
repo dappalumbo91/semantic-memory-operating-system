@@ -1,0 +1,4 @@
+Mode evaluation: passed; 648 cases, 648 agree with the decision table
+Factual answers 324, differing from reference 0, overlay references 0; probes declared 7, detected 7
+Non-factual mode for factual requests with the real-world flag omitted: 24/24
+Report: evaluation/rerun-2026-12-08/mode-debug.json

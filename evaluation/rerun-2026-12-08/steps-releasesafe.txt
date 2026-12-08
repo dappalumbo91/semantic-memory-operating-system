@@ -1,0 +1,8 @@
+releasesafe started 2026-12-08T01:14:27.0318112-05:00
+STEP inheritance-releasesafe EXIT 0 SECONDS 21
+STEP overlap-releasesafe EXIT 0 SECONDS 23
+STEP staleness-releasesafe EXIT 0 SECONDS 29
+STEP replay-releasesafe EXIT 0 SECONDS 38
+STEP mode-releasesafe EXIT 0 SECONDS 30
+STEP isolation-releasesafe EXIT 0 SECONDS 85
+DONE all steps exited 0

@@ -1,0 +1,210 @@
+{
+  "protocol": "smos-inheritance-rules-v1",
+  "reference": "SMOS Sections 11.27 and 14, Inheritance rules (Phase 1)",
+  "scope": "Synthetic mechanism check, not biological ground truth, a performance benchmark, or a complete Phase 1 evaluation.",
+  "criterion": "Every status, value, source, distance, confidence and shadowed alternative must match the fixed expectations. Effective values must be ordered by descending confidence. No contested alternative may be dropped.",
+  "source": "synthetic:smos-inheritance-rules-v1",
+  "budget_per_query": 1000,
+  "weak_override_margin": 0.1,
+  "nodes": [
+    {"id": 1, "name": "root"},
+    {"id": 2, "name": "branch-a"},
+    {"id": 3, "name": "branch-b"},
+    {"id": 4, "name": "diamond"},
+    {"id": 5, "name": "child"},
+    {"id": 6, "name": "exception-leaf"},
+    {"id": 7, "name": "override-leaf"},
+    {"id": 8, "name": "isolated"},
+    {"id": 9, "name": "grandchild"}
+  ],
+  "edges": [
+    {"source": 2, "target": 1},
+    {"source": 3, "target": 1},
+    {"source": 4, "target": 2},
+    {"source": 4, "target": 3},
+    {"source": 5, "target": 2},
+    {"source": 6, "target": 2},
+    {"source": 7, "target": 2},
+    {"source": 9, "target": 5}
+  ],
+  "keys": [
+    {"key": "covering", "cardinality": "single"},
+    {"key": "shared", "cardinality": "single"},
+    {"key": "conflict", "cardinality": "single"},
+    {"key": "tied", "cardinality": "single"},
+    {"key": "agreement", "cardinality": "single"},
+    {"key": "weak", "cardinality": "single"},
+    {"key": "exception", "cardinality": "single"},
+    {"key": "inherited-exception", "cardinality": "single"},
+    {"key": "boundary-below", "cardinality": "single"},
+    {"key": "boundary-at", "cardinality": "single"},
+    {"key": "boundary-above", "cardinality": "single"},
+    {"key": "traits", "cardinality": "multi"},
+    {"key": "multi-agreement", "cardinality": "multi"},
+    {"key": "revision", "cardinality": "single"},
+    {"key": "local", "cardinality": "single"},
+    {"key": "absent", "cardinality": "single"}
+  ],
+  "properties": [
+    {"owner": 1, "key": "covering", "value": "default", "confidence": 0.8},
+    {"owner": 2, "key": "covering", "value": "local", "confidence": 0.8},
+    {"owner": 1, "key": "shared", "value": "inherited", "confidence": 0.9},
+    {"owner": 2, "key": "conflict", "value": "red", "confidence": 0.7},
+    {"owner": 3, "key": "conflict", "value": "blue", "confidence": 0.9},
+    {"owner": 1, "key": "conflict", "value": "root-value", "confidence": 0.99},
+    {"owner": 2, "key": "tied", "value": "left", "confidence": 0.8},
+    {"owner": 3, "key": "tied", "value": "right", "confidence": 0.8},
+    {"owner": 2, "key": "agreement", "value": "same", "confidence": 0.8},
+    {"owner": 3, "key": "agreement", "value": "same", "confidence": 0.6},
+    {"owner": 2, "key": "weak", "value": "general", "confidence": 0.95},
+    {"owner": 7, "key": "weak", "value": "specific", "confidence": 0.4},
+    {"owner": 2, "key": "exception", "value": "general", "confidence": 0.95},
+    {"owner": 6, "key": "exception", "value": "special", "confidence": 0.2,
+     "reason": "Deliberate synthetic exception to the inherited general value."},
+    {"owner": 2, "key": "inherited-exception", "value": "specific", "confidence": 0.7,
+     "reason": "A marked branch exception is inherited by its descendants."},
+    {"owner": 1, "key": "inherited-exception", "value": "generic", "confidence": 0.99},
+    {"owner": 1, "key": "boundary-below", "value": "general", "confidence": 0.599},
+    {"owner": 2, "key": "boundary-below", "value": "specific", "confidence": 0.5},
+    {"owner": 1, "key": "boundary-at", "value": "general", "confidence": 0.6},
+    {"owner": 2, "key": "boundary-at", "value": "specific", "confidence": 0.5},
+    {"owner": 1, "key": "boundary-above", "value": "general", "confidence": 0.601},
+    {"owner": 2, "key": "boundary-above", "value": "specific", "confidence": 0.5},
+    {"owner": 1, "key": "traits", "value": "breathes", "confidence": 0.3},
+    {"owner": 1, "key": "traits", "value": "breathes", "confidence": 0.9},
+    {"owner": 2, "key": "traits", "value": "walks", "confidence": 0.8},
+    {"owner": 3, "key": "traits", "value": "swims", "confidence": 0.7},
+    {"owner": 4, "key": "traits", "value": "glides", "confidence": 0.6},
+    {"owner": 1, "key": "multi-agreement", "value": "repeated", "confidence": 0.9},
+    {"owner": 2, "key": "multi-agreement", "value": "repeated", "confidence": 0.8},
+    {"owner": 4, "key": "revision", "value": "obsolete", "confidence": 0.9},
+    {"owner": 4, "key": "revision", "value": "current", "confidence": 0.8},
+    {"owner": 8, "key": "local", "value": "solitary", "confidence": 0.8}
+  ],
+  "cases": [
+    {
+      "id": "nearest-ancestor", "object": 5, "key": "covering",
+      "expected": {"status": "clear",
+        "values": [{"value": "local", "source": 2, "distance": 1, "confidence": 0.8}],
+        "shadowed": [{"value": "default", "source": 1, "distance": 2, "confidence": 0.8}]}
+    },
+    {
+      "id": "local-overrides", "object": 2, "key": "covering",
+      "expected": {"status": "clear",
+        "values": [{"value": "local", "source": 2, "distance": 0, "confidence": 0.8}],
+        "shadowed": [{"value": "default", "source": 1, "distance": 1, "confidence": 0.8}]}
+    },
+    {
+      "id": "shared-ancestor-diamond", "object": 4, "key": "shared",
+      "expected": {"status": "clear",
+        "values": [{"value": "inherited", "source": 1, "distance": 2, "confidence": 0.9}],
+        "shadowed": []}
+    },
+    {
+      "id": "contested-confidence-order", "object": 4, "key": "conflict",
+      "expected": {"status": "contested",
+        "values": [{"value": "blue", "source": 3, "distance": 1, "confidence": 0.9},
+                   {"value": "red", "source": 2, "distance": 1, "confidence": 0.7}],
+        "shadowed": [{"value": "root-value", "source": 1, "distance": 2, "confidence": 0.99}]}
+    },
+    {
+      "id": "contested-equal-confidence", "object": 4, "key": "tied",
+      "expected": {"status": "contested",
+        "values": [{"value": "left", "source": 2, "distance": 1, "confidence": 0.8},
+                   {"value": "right", "source": 3, "distance": 1, "confidence": 0.8}],
+        "shadowed": []}
+    },
+    {
+      "id": "equal-distance-agreement", "object": 4, "key": "agreement",
+      "expected": {"status": "clear",
+        "values": [{"value": "same", "source": 2, "distance": 1, "confidence": 0.8},
+                   {"value": "same", "source": 3, "distance": 1, "confidence": 0.6}],
+        "shadowed": []}
+    },
+    {
+      "id": "weak-override", "object": 7, "key": "weak",
+      "expected": {"status": "weak_override",
+        "values": [{"value": "specific", "source": 7, "distance": 0, "confidence": 0.4}],
+        "shadowed": [{"value": "general", "source": 2, "distance": 1, "confidence": 0.95}]}
+    },
+    {
+      "id": "weak-boundary-below", "object": 5, "key": "boundary-below",
+      "expected": {"status": "clear",
+        "values": [{"value": "specific", "source": 2, "distance": 1, "confidence": 0.5}],
+        "shadowed": [{"value": "general", "source": 1, "distance": 2, "confidence": 0.599}]}
+    },
+    {
+      "id": "weak-boundary-at", "object": 5, "key": "boundary-at",
+      "expected": {"status": "clear",
+        "values": [{"value": "specific", "source": 2, "distance": 1, "confidence": 0.5}],
+        "shadowed": [{"value": "general", "source": 1, "distance": 2, "confidence": 0.6}]}
+    },
+    {
+      "id": "weak-boundary-above", "object": 5, "key": "boundary-above",
+      "expected": {"status": "weak_override",
+        "values": [{"value": "specific", "source": 2, "distance": 1, "confidence": 0.5}],
+        "shadowed": [{"value": "general", "source": 1, "distance": 2, "confidence": 0.601}]}
+    },
+    {
+      "id": "explicit-exception", "object": 6, "key": "exception",
+      "expected": {"status": "exception",
+        "values": [{"value": "special", "source": 6, "distance": 0, "confidence": 0.2}],
+        "shadowed": [{"value": "general", "source": 2, "distance": 1, "confidence": 0.95}]}
+    },
+    {
+      "id": "inherited-exception", "object": 5, "key": "inherited-exception",
+      "expected": {"status": "exception",
+        "values": [{"value": "specific", "source": 2, "distance": 1, "confidence": 0.7}],
+        "shadowed": [{"value": "generic", "source": 1, "distance": 2, "confidence": 0.99}]}
+    },
+    {
+      "id": "multi-all-ancestors", "object": 4, "key": "traits",
+      "expected": {"status": "clear",
+        "values": [{"value": "breathes", "source": 1, "distance": 2, "confidence": 0.9},
+                   {"value": "walks", "source": 2, "distance": 1, "confidence": 0.8},
+                   {"value": "swims", "source": 3, "distance": 1, "confidence": 0.7},
+                   {"value": "glides", "source": 4, "distance": 0, "confidence": 0.6}],
+        "shadowed": []}
+    },
+    {
+      "id": "multi-same-value-different-source", "object": 5, "key": "multi-agreement",
+      "expected": {"status": "clear",
+        "values": [{"value": "repeated", "source": 1, "distance": 2, "confidence": 0.9},
+                   {"value": "repeated", "source": 2, "distance": 1, "confidence": 0.8}],
+        "shadowed": []}
+    },
+    {
+      "id": "multi-latest-per-source", "object": 2, "key": "traits",
+      "expected": {"status": "clear",
+        "values": [{"value": "breathes", "source": 1, "distance": 1, "confidence": 0.9},
+                   {"value": "walks", "source": 2, "distance": 0, "confidence": 0.8}],
+        "shadowed": []}
+    },
+    {
+      "id": "latest-single-write", "object": 4, "key": "revision",
+      "expected": {"status": "clear",
+        "values": [{"value": "current", "source": 4, "distance": 0, "confidence": 0.8}],
+        "shadowed": []}
+    },
+    {
+      "id": "unrelated-branch-no-leak", "object": 8, "key": "conflict",
+      "expected": {"status": null, "values": [], "shadowed": []}
+    },
+    {
+      "id": "missing-key", "object": 4, "key": "absent",
+      "expected": {"status": null, "values": [], "shadowed": []}
+    },
+    {
+      "id": "local-on-isolated", "object": 8, "key": "local",
+      "expected": {"status": "clear",
+        "values": [{"value": "solitary", "source": 8, "distance": 0, "confidence": 0.8}],
+        "shadowed": []}
+    },
+    {
+      "id": "more-distant-shadow", "object": 9, "key": "covering",
+      "expected": {"status": "clear",
+        "values": [{"value": "local", "source": 2, "distance": 2, "confidence": 0.8}],
+        "shadowed": [{"value": "default", "source": 1, "distance": 3, "confidence": 0.8}]}
+    }
+  ]
+}

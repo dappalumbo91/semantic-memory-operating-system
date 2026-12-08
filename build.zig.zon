@@ -1,0 +1,13 @@
+.{
+    .name = .smos,
+    .version = "0.1.0",
+    .fingerprint = 0x33a8dff3b64f3062,
+    .minimum_zig_version = "0.15.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "README.md",
+    },
+}

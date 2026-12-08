@@ -1,0 +1,11 @@
+SMOS Phase 1: cat (id=2)
+Object source: synthetic:smos-demo; is-a edge 1 source: synthetic:smos-demo; view epoch: 1
+Import: 3 created, 0 matched, 0 held; 3 links and 4 properties staged
+Q: Is a Tiger an animal?
+A: Factual mode, by default. Yes: Tiger is-a animal, with confidence 0.810. The trace has 6 executed steps.
+Q: What is the diet of a Tiger?
+A: Factual mode, by default. The diet of Tiger is meat, with confidence 0.900. The trace has 7 executed steps.
+Q: Is a Tiger a cat?
+A: Factual mode, by default. I could not determine this: no is-a path from the subject reaches the target.
+Q: How does a Tiger compare with a Lion?
+A: Factual mode, by default. Tiger compared with Lion: shared: diet; different: habitat; contested: none; only Tiger: none; only Lion: none. The trace has 9 executed steps.

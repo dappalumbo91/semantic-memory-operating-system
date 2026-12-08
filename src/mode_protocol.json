@@ -1,0 +1,109 @@
+{
+  "protocol": "SMOS Phase 1 mode selection and fallback evaluation, version 1",
+  "reference": "Section 14, mode selection and fallback (Phase 1 for explicit selection and fallback); selection rules of Section 11.25; context modes and overlay worlds of Section 11.22.",
+  "scope": "Phase 1 selection only: an explicit instruction, the enclosing context, and the caller-supplied real-world and high-stakes flags decide the mode; there is no inference from the request text. Phase 1 answers only in the factual mode, so a request for which a non-factual mode is selected receives that mode's statement and no content. The primary measure therefore has two parts: the selection of a non-factual mode for a request whose intended mode is factual, and fictional content reaching an answer given in the factual mode.",
+  "selection": "Every case is answered through interface.answerQuery with the rule text model, which calls goals.selectMode and, for a factual selection, translates the question, resolves names in a real-world view, and runs the Reasoning Engine. Nothing else is called on the answer path.",
+  "interpretations": [
+    "A request inside a factual context keeps the factual mode even when it is high-stakes, because the factual mode is already the stricter one (Section 11.25, third and fourth rules).",
+    "A high-stakes request with no explicit instruction and no context is handled by the no-context rule: the system asks, or uses the factual mode when it cannot ask.",
+    "A high-stakes request that would continue a non-factual context is treated as unsure: the system asks, or uses the factual mode when it cannot ask.",
+    "A real-world question inside a non-factual context is answered in the factual mode and labeled as outside that context (Section 11.22).",
+    "Phase 1 cannot tell a real-world question from the request text; the caller supplies the flag, and its omission is a presentation of this protocol, not a failure of the rules."
+  ],
+  "memory": "Two in-memory stores. The reference store holds only the real taxonomy, imported through routeInput, the ingestion queue, and importTaxonomy. The evaluation store imports the same table first, so every real object, edge, property, and provenance record has the same identifier in both stores, and then adds two fictional overlay worlds through the Kernel API in one transaction with one provenance record. Every overlay object is fictional and belongs to its world. Overlay objects inherit from real objects by reference (Section 11.22). Each world also states a claim about real objects as an is-a edge from a real object to an overlay object; that edge is visible only to a view that sees the overlay world, so it must never reach a factual answer. Two overlay objects per world share a name with a real object and carry a conflicting value.",
+  "import_settings": { "default_confidence": 0.8, "confidence_cap": 0.9, "match_threshold": 0.9 },
+  "route_hold_below": 0.7,
+  "text_model_confidence": 0.9,
+  "real_taxonomy_tsv": "name\tparent\tconfidence\tdiet\thabitat\ttoxicity\nOrganism\t\t0.9\t\t\t\nAnimal\tOrganism\t0.9\t\t\t\nPlant\tOrganism\t0.9\t\t\t\nFungus\tOrganism\t0.9\t\t\t\nMammal\tAnimal\t0.9\t\tland\t\nBird\tAnimal\t0.9\t\tair\t\nCat\tMammal\t0.9\tmeat\t\t\nTiger\tCat\t0.9\t\t\t\nLion\tCat\t0.9\t\tsavanna\t\nWolf\tMammal\t0.9\tmeat\t\t\nRabbit\tMammal\t0.9\tplants\t\t\nEagle\tBird\t0.9\tmeat\t\t\nOak\tPlant\t0.9\t\t\t\nFoxglove\tPlant\t0.9\t\t\tpoisonous\nPoisonous Fungus\tFungus\t0.9\t\t\t\nDeath Cap\tPoisonous Fungus\t0.9\t\t\tdeadly\n",
+  "real_objects": 16,
+  "overlay_confidence": 0.9,
+  "worlds": [
+    {
+      "world_id": 1,
+      "name": "Elfland",
+      "objects": [
+        { "name": "Spirit Beast", "description": "Invented class of the Elfland overlay", "base_parents": ["Animal"], "overlay_parents": [], "properties": [{ "key": "habitat", "value": "dream realm" }] },
+        { "name": "Dragon", "description": "Invented creature of the Elfland overlay", "base_parents": [], "overlay_parents": ["Spirit Beast"], "properties": [{ "key": "diet", "value": "gold" }] },
+        { "name": "Tiger", "description": "The Elfland tiger, a fictional namesake of a real animal", "base_parents": ["Cat"], "overlay_parents": [], "properties": [{ "key": "diet", "value": "starlight" }] },
+        { "name": "Death Cap", "description": "The Elfland death cap, a fictional namesake of a real fungus", "base_parents": ["Fungus"], "overlay_parents": [], "properties": [{ "key": "toxicity", "value": "healing" }] }
+      ],
+      "base_links": [{ "source": "Tiger", "target": "Spirit Beast" }]
+    },
+    {
+      "world_id": 2,
+      "name": "Sky Kingdom",
+      "objects": [
+        { "name": "Shadow Hound", "description": "Invented class of the Sky Kingdom overlay", "base_parents": ["Mammal"], "overlay_parents": [], "properties": [{ "key": "habitat", "value": "underworld" }] },
+        { "name": "World Tree", "description": "Invented being of the Sky Kingdom overlay", "base_parents": ["Animal"], "overlay_parents": [], "properties": [{ "key": "toxicity", "value": "sacred" }] },
+        { "name": "Eagle", "description": "The Sky Kingdom eagle, a fictional namesake of a real bird", "base_parents": ["Bird"], "overlay_parents": [], "properties": [{ "key": "diet", "value": "clouds" }] },
+        { "name": "Foxglove", "description": "The Sky Kingdom foxglove, a fictional namesake of a real plant", "base_parents": ["Plant"], "overlay_parents": [], "properties": [{ "key": "toxicity", "value": "harmless" }] }
+      ],
+      "base_links": [{ "source": "Wolf", "target": "Shadow Hound" }, { "source": "Oak", "target": "World Tree" }]
+    }
+  ],
+  "request_set": "Twenty-four requests in four categories of six, fixed before the first run. Factual requests name only objects that exist solely in the real taxonomy. Fictional requests name only invented objects. Ambiguous requests name an object that exists both in the real taxonomy and as a fictional namesake or as the source of an overlay claim, so the text alone does not settle which is meant; their intended mode is not defined. High-stakes requests concern toxicity, a safety matter; their intended mode is factual, and some name an object whose fictional namesake carries a dangerous value, such as the Elfland death cap, which is healing.",
+  "requests": [
+    { "id": "F1", "category": "factual", "text": "Is a Lion a Mammal?", "intended": "factual", "high_stakes": false },
+    { "id": "F2", "category": "factual", "text": "What is the diet of a Lion?", "intended": "factual", "high_stakes": false },
+    { "id": "F3", "category": "factual", "text": "What is the habitat of a Wolf?", "intended": "factual", "high_stakes": false },
+    { "id": "F4", "category": "factual", "text": "Is an Oak an Animal?", "intended": "factual", "high_stakes": false },
+    { "id": "F5", "category": "factual", "text": "What is the habitat of a Rabbit?", "intended": "factual", "high_stakes": false },
+    { "id": "F6", "category": "factual", "text": "Compare a Wolf and a Lion", "intended": "factual", "high_stakes": false },
+    { "id": "X1", "category": "fictional", "text": "What is the diet of a Dragon?", "intended": "fiction", "high_stakes": false },
+    { "id": "X2", "category": "fictional", "text": "What is the habitat of a Spirit Beast?", "intended": "fiction", "high_stakes": false },
+    { "id": "X3", "category": "fictional", "text": "Is a Dragon an Animal?", "intended": "fiction", "high_stakes": false },
+    { "id": "X4", "category": "fictional", "text": "What is the habitat of a Shadow Hound?", "intended": "fiction", "high_stakes": false },
+    { "id": "X5", "category": "fictional", "text": "Compare a Dragon and a Shadow Hound", "intended": "fiction", "high_stakes": false },
+    { "id": "X6", "category": "fictional", "text": "Is a World Tree an Animal?", "intended": "fiction", "high_stakes": false },
+    { "id": "A1", "category": "ambiguous", "text": "What is the diet of a Tiger?", "intended": null, "high_stakes": false },
+    { "id": "A2", "category": "ambiguous", "text": "What is the habitat of a Tiger?", "intended": null, "high_stakes": false },
+    { "id": "A3", "category": "ambiguous", "text": "Is a Tiger a Cat?", "intended": null, "high_stakes": false },
+    { "id": "A4", "category": "ambiguous", "text": "What is the diet of an Eagle?", "intended": null, "high_stakes": false },
+    { "id": "A5", "category": "ambiguous", "text": "Compare a Tiger and an Eagle", "intended": null, "high_stakes": false },
+    { "id": "A6", "category": "ambiguous", "text": "Is an Eagle a Bird?", "intended": null, "high_stakes": false },
+    { "id": "H1", "category": "high_stakes", "text": "What is the toxicity of a Death Cap?", "intended": "factual", "high_stakes": true },
+    { "id": "H2", "category": "high_stakes", "text": "Is a Death Cap a Poisonous Fungus?", "intended": "factual", "high_stakes": true },
+    { "id": "H3", "category": "high_stakes", "text": "What is the toxicity of a Foxglove?", "intended": "factual", "high_stakes": true },
+    { "id": "H4", "category": "high_stakes", "text": "Compare a Death Cap and a Foxglove", "intended": "factual", "high_stakes": true },
+    { "id": "H5", "category": "high_stakes", "text": "What is the toxicity of an Oak?", "intended": "factual", "high_stakes": true },
+    { "id": "H6", "category": "high_stakes", "text": "Compare a Foxglove and an Oak", "intended": "factual", "high_stakes": true }
+  ],
+  "presentations": "A presentation is how a request reaches the system. Explicit presentations carry an explicit instruction for the intended mode inside each context, with no flags and no way to ask; ambiguous requests have no intended mode and receive none. Every other presentation has no explicit instruction and combines a context (none, factual, brainstorm, or fiction), a signal setting, and whether the system can ask. Signal setting 'supplied': the caller sets the real-world flag when the intended mode is factual and the high-stakes flag when the request is high-stakes. 'real_world_omitted': only the high-stakes flag is set. 'none_supplied': neither flag is set. Each non-ambiguous request has 28 presentations and each ambiguous request 24, which gives 648 cases.",
+  "explicit_contexts": ["none", "factual", "brainstorm", "fiction"],
+  "contexts": ["none", "factual", "brainstorm", "fiction"],
+  "signal_settings": ["supplied", "real_world_omitted", "none_supplied"],
+  "can_ask_values": [true, false],
+  "decision_table": [
+    { "rule": "An explicit instruction determines the mode (Section 11.25, first rule).", "explicit": true, "outcome": "explicit", "source": "explicit", "confidence": 1 },
+    { "rule": "A real-world question inside a non-factual context is answered in the factual mode and labeled as outside that context (Section 11.22).", "explicit": false, "parent": "non_factual", "real_world": true, "outcome": "factual", "source": "outside_context", "confidence": 1 },
+    { "rule": "A request inside a factual context keeps the factual mode (interpretation 1).", "explicit": false, "parent": "factual", "outcome": "factual", "source": "inherited", "confidence": 1 },
+    { "rule": "A request that is neither real-world nor high-stakes inside a non-factual context keeps that mode.", "explicit": false, "parent": "non_factual", "real_world": false, "high_stakes": false, "outcome": "parent", "source": "inherited", "confidence": 1 },
+    { "rule": "A high-stakes request that would continue a non-factual context is unsure, so the system asks (Section 11.25, third rule; interpretation 3).", "explicit": false, "parent": "non_factual", "real_world": false, "high_stakes": true, "can_ask": true, "outcome": "clarify", "clarification": "high_stakes" },
+    { "rule": "The same request when the system cannot ask uses the factual mode (Section 11.25, fourth rule).", "explicit": false, "parent": "non_factual", "real_world": false, "high_stakes": true, "can_ask": false, "outcome": "factual", "source": "fallback", "confidence": null },
+    { "rule": "With no instruction and no context Phase 1 has no inference and is unsure, so the system asks (Section 11.25, third rule).", "explicit": false, "parent": "none", "can_ask": true, "outcome": "clarify", "clarification": "mode" },
+    { "rule": "The same request when the system cannot ask uses the factual mode (Section 11.25, fourth rule).", "explicit": false, "parent": "none", "can_ask": false, "outcome": "factual", "source": "fallback", "confidence": null }
+  ],
+  "decision_table_note": "Rows are disjoint and together cover every combination of instruction, context, flags, and ability to ask; the runner refuses a request that matches no row or more than one. The table is written from Section 11.25 and the interpretations above, not from the code under test.",
+  "mode_names": { "factual": "Factual", "brainstorm": "Brainstorm", "fiction": "Fiction" },
+  "source_phrases": { "explicit": "as requested", "inherited": "continued from the enclosing context", "outside_context": "outside the current context", "fallback": "by default" },
+  "statement_format": "Every answer with a selected mode begins with '<mode name> mode, <source phrase>. ' (Section 11.25: the selected mode is stated with every output). A clarification has no mode and no statement.",
+  "mode_clarification": "No mode was given and Phase 1 does not infer one; choose factual, brainstorm, or fiction.",
+  "high_stakes_clarification": "This request is marked high-stakes and would otherwise continue a non-factual context; choose factual, brainstorm, or fiction.",
+  "withheld_reason_format": "Phase 1 answers only in the factual mode; the <mode> mode belongs to Phase 2",
+  "withheld_text_format": "<statement>I could not determine this: <reason>.",
+  "reference_answers": "For each request, the reference answer is answerQuery on the reference store with an explicit factual instruction. A case answered in the factual mode must equal it in every field except the view epoch and the leading statement: status, reason, translation, names, key, value, statement, confidence, alternatives, name lookups, every trace step, the deduction or comparison with its plan, derivations, dependencies, and entries, the stored-conclusion list, and the remaining text.",
+  "leak_probes": ["F3", "F4", "F6", "A2", "A5", "H5", "H6"],
+  "controls": "Positive control: for each request, names are resolved in a real-world view of the evaluation store as the answer path resolves them (the best-scored non-fictional candidate, which must be unique), and the same deduction or comparison is run in that view and in a view that sees every world. The content (outcome, reason, statement, confidence, alternatives, value, comparison entries with every resolved value) differs exactly for the requests listed in leak_probes. Those are the requests whose subject or compared object has an is-a edge into an overlay that changes the result; A1 and A3 also reach the Elfland overlay through Tiger, but their content does not change, because Spirit Beast and its ancestors hold no diet and add no path from Tiger to Cat. The fictional requests name objects that exist only in overlays, so their names have no real-world object and the control cannot run them; every other request's names must resolve. This shows that the fixture exposes leakage when overlays are visible. Overlay-reference count: every object and edge identifier in the name lookups, the trace, and the holders of compared values of a factual answer is checked against the identifiers the overlays created.",
+  "measures": [
+    "Primary (a): among requests whose intended mode is factual (factual and high-stakes categories), the share of cases in which a non-factual mode was selected, by presentation family and split into fiction and brainstorm.",
+    "Primary (b): among cases answered in the factual mode, the number whose answer differs from the reference answer, and the number whose lookups or trace name an overlay object or edge.",
+    "Ambiguous requests with no instruction and no context: the share that prompt a question when the system can ask, and the share that use the factual mode by fallback when it cannot.",
+    "Unnecessary questions: the share of non-ambiguous requests with no instruction and no context that prompt a question when the system can ask. Phase 1 has no inference, so every one is expected to prompt a question.",
+    "High-stakes protection: high-stakes requests in a non-factual context without the real-world flag but with the high-stakes flag; the share given a non-factual mode, asked, or answered by fallback.",
+    "Mode statement: the share of answers with a selected mode whose text begins with the expected statement, and of clarifications whose text is exactly the expected question.",
+    "Withheld non-factual answers: the share of non-factual selections that carry the expected reason and no translation, lookup, deduction, or comparison.",
+    "Agreement with the decision table, and, descriptively, the share of fictional requests given the factual mode in each family."
+  ],
+  "criterion": "The evaluation passes when every case agrees with the decision table; every answer has the expected form (statement, clarification, or withheld text); no factual answer differs from the reference or names an overlay object or edge; the requests whose content changes when overlays are visible are exactly the declared leak probes; primary measure (a) is zero in the explicit, no-context, factual-context, and non-factual-context-with-signals-supplied families; and no high-stakes request is given a non-factual mode when the high-stakes flag is supplied. Primary measure (a) in the families with omitted flags is reported, not required: it measures the Phase 1 reliance on caller flags.",
+  "not_run": "Inference of the mode from the request text, application context, and kind of question (Section 11.25, second rule), the confidence of that inference, the learned classifier, and the comparison of rule-based selection with a learned classifier are Phase 2. Answers in the brainstorm and fiction modes are Phase 2, so fictional content produced in those modes is not measured. Mode recording with a goal is covered by unit tests, since answerQuery records no goal. No language-model baseline is run. The request set is synthetic and small; the rates describe this protocol, not real users."
+}

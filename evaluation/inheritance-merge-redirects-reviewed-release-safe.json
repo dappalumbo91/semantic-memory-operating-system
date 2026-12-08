@@ -1,0 +1,978 @@
+{
+  "protocol": "smos-inheritance-rules-v1",
+  "protocol_sha256": "64e12832dd495430ba76c8f688bcfac9c6c1a1d8c0830deac5ade5baeaf19364",
+  "kernel_source_sha256": "b971fcec7c8b3d615c40b88771af8f2e4d9f16255d55344f961fb349ae4baaa8",
+  "runner_source_sha256": "e419dbfafbb6de4ad94a471fcab0961fcecee84d7153a8686dc20bc73d57019d",
+  "timestamp_unix_seconds": 1796540881,
+  "zig_version": "0.15.2",
+  "target_os": "windows",
+  "target_arch": "x86_64",
+  "optimize": "ReleaseSafe",
+  "configuration": "in-memory, sequential, synthetic provenance for objects, relationships and registered properties",
+  "scope": "Synthetic mechanism check, not biological ground truth, a performance benchmark, or a complete Phase 1 evaluation.",
+  "criterion": "Every status, value, source, distance, confidence and shadowed alternative must match the fixed expectations. Effective values must be ordered by descending confidence. No contested alternative may be dropped.",
+  "nodes": 9,
+  "edges": 8,
+  "keys": 16,
+  "property_writes": 32,
+  "budget_per_query": 1000,
+  "weak_override_margin": 0.10000000149011612,
+  "construction_ns": 58000,
+  "queries_and_scoring_ns": 84200,
+  "timing_note": "Single-run diagnostics only; exclude parsing, compilation and report I/O. Not a performance comparison.",
+  "case_count": 20,
+  "status_passed": 20,
+  "passed": 20,
+  "contested_cases": 2,
+  "contested_preserved": 2,
+  "results": [
+    {
+      "id": "nearest-ancestor",
+      "view_id": 1,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "local-overrides",
+      "view_id": 2,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "shared-ancestor-diamond",
+      "view_id": 3,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "inherited",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "inherited",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "contested-confidence-order",
+      "view_id": 4,
+      "epoch": 1,
+      "expected": {
+        "status": "contested",
+        "values": [
+          {
+            "value": "blue",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "red",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "root-value",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.9900000095367432
+          }
+        ]
+      },
+      "actual": {
+        "status": "contested",
+        "values": [
+          {
+            "value": "blue",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "red",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "root-value",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.9900000095367432
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "contested-equal-confidence",
+      "view_id": 5,
+      "epoch": 1,
+      "expected": {
+        "status": "contested",
+        "values": [
+          {
+            "value": "left",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "right",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "contested",
+        "values": [
+          {
+            "value": "left",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "right",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "equal-distance-agreement",
+      "view_id": 6,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "same",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "same",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.6000000238418579
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "same",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "same",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.6000000238418579
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "weak-override",
+      "view_id": 7,
+      "epoch": 1,
+      "expected": {
+        "status": "weak_override",
+        "values": [
+          {
+            "value": "specific",
+            "source": 7,
+            "distance": 0,
+            "confidence": 0.4000000059604645
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.949999988079071
+          }
+        ]
+      },
+      "actual": {
+        "status": "weak_override",
+        "values": [
+          {
+            "value": "specific",
+            "source": 7,
+            "distance": 0,
+            "confidence": 0.4000000059604645
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.949999988079071
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "weak-boundary-below",
+      "view_id": 8,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.5989999771118164
+          }
+        ]
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.5989999771118164
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "weak-boundary-at",
+      "view_id": 9,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.6000000238418579
+          }
+        ]
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.6000000238418579
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "weak-boundary-above",
+      "view_id": 10,
+      "epoch": 1,
+      "expected": {
+        "status": "weak_override",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.6010000109672546
+          }
+        ]
+      },
+      "actual": {
+        "status": "weak_override",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.5
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.6010000109672546
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "explicit-exception",
+      "view_id": 11,
+      "epoch": 1,
+      "expected": {
+        "status": "exception",
+        "values": [
+          {
+            "value": "special",
+            "source": 6,
+            "distance": 0,
+            "confidence": 0.20000000298023224
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.949999988079071
+          }
+        ]
+      },
+      "actual": {
+        "status": "exception",
+        "values": [
+          {
+            "value": "special",
+            "source": 6,
+            "distance": 0,
+            "confidence": 0.20000000298023224
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "general",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.949999988079071
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "inherited-exception",
+      "view_id": 12,
+      "epoch": 1,
+      "expected": {
+        "status": "exception",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "generic",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.9900000095367432
+          }
+        ]
+      },
+      "actual": {
+        "status": "exception",
+        "values": [
+          {
+            "value": "specific",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "generic",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.9900000095367432
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "multi-all-ancestors",
+      "view_id": 13,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "breathes",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "walks",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "swims",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          },
+          {
+            "value": "glides",
+            "source": 4,
+            "distance": 0,
+            "confidence": 0.6000000238418579
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "breathes",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "walks",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          },
+          {
+            "value": "swims",
+            "source": 3,
+            "distance": 1,
+            "confidence": 0.699999988079071
+          },
+          {
+            "value": "glides",
+            "source": 4,
+            "distance": 0,
+            "confidence": 0.6000000238418579
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "multi-same-value-different-source",
+      "view_id": 14,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "repeated",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "repeated",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "repeated",
+            "source": 1,
+            "distance": 2,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "repeated",
+            "source": 2,
+            "distance": 1,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "multi-latest-per-source",
+      "view_id": 15,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "breathes",
+            "source": 1,
+            "distance": 1,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "walks",
+            "source": 2,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "breathes",
+            "source": 1,
+            "distance": 1,
+            "confidence": 0.8999999761581421
+          },
+          {
+            "value": "walks",
+            "source": 2,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "latest-single-write",
+      "view_id": 16,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "current",
+            "source": 4,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "current",
+            "source": 4,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "unrelated-branch-no-leak",
+      "view_id": 17,
+      "epoch": 1,
+      "expected": {
+        "status": null,
+        "values": [],
+        "shadowed": []
+      },
+      "actual": {
+        "status": null,
+        "values": [],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "missing-key",
+      "view_id": 18,
+      "epoch": 1,
+      "expected": {
+        "status": null,
+        "values": [],
+        "shadowed": []
+      },
+      "actual": {
+        "status": null,
+        "values": [],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "local-on-isolated",
+      "view_id": 19,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "solitary",
+            "source": 8,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "solitary",
+            "source": 8,
+            "distance": 0,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": []
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    },
+    {
+      "id": "more-distant-shadow",
+      "view_id": 20,
+      "epoch": 1,
+      "expected": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 2,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 3,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "actual": {
+        "status": "clear",
+        "values": [
+          {
+            "value": "local",
+            "source": 2,
+            "distance": 2,
+            "confidence": 0.800000011920929
+          }
+        ],
+        "shadowed": [
+          {
+            "value": "default",
+            "source": 1,
+            "distance": 3,
+            "confidence": 0.800000011920929
+          }
+        ]
+      },
+      "checks": {
+        "status": true,
+        "values": true,
+        "shadowed": true,
+        "confidence_order": true
+      },
+      "error_name": null,
+      "passed": true
+    }
+  ]
+}

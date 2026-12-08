@@ -1,0 +1,8 @@
+Phase 1 baseline, frozen before later edits
+date: 2026-12-06 source state, archived 2026-12-07
+kernel_source_sha256: 117c04eb0663d3aa8199f1786d5c8a4d9904c577ba258349470f7fff21a81113
+kernel_file: src/root.zig
+archive: evaluation/phase1-baseline-2026-12-06-source.zip
+archive_sha256: c98ae033dc3ea78198a2e7ddeea935c2b74eafd63523869960323041b881749b
+contents: src/, build.zig, build.zig.zon, README.md, and the design document as they stood when the final Section 14 reports were produced
+decision: go on from Phase 1; keep the base-and-delta layout until post-build calibration

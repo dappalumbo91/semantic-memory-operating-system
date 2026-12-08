@@ -1,0 +1,22 @@
+Pass C small: passed (1656 ms)
+Pass C large: passed (42763 ms)
+Pass T small: done (43152 ms)
+Pass T large: done (54401 ms)
+Layout comparison (ReleaseFast): passed
+small: 8000 sampled listings per configuration, 0 mismatches; median updates/s: nocompact 9477550, compact 2016129, gapped 2404063; median listings/s: nocompact 1052812, compact 1295589, gapped 1272123
+  H1a: supported
+  H1b: contradicted
+  H2: inconclusive
+  H3: supported
+  H4: supported
+large: 100000 sampled listings per configuration, 0 mismatches; median updates/s: nocompact 4186991, compact 853230, gapped 1048838; median listings/s: nocompact 346064, compact 425440, gapped 408886
+  H1a: supported
+  H1b: contradicted
+  H2: inconclusive
+  H3: supported
+  H4: supported
+Trace base_delta_nocompact: 158787 requests, identical on repeat: true, digests match: true
+Trace base_delta_compact: 152580 requests, identical on repeat: true, digests match: true
+Trace gapped: 253159 requests, identical on repeat: true, digests match: true
+Decision rule: not met
+Report: evaluation/rerun-2026-12-08/layout-releasefast.json

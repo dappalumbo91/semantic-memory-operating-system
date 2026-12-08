@@ -1,0 +1,4112 @@
+{
+  "protocol": "SMOS Phase 1 deterministic replay evaluation",
+  "protocol_sha256": "f026314b1f5519d968277fcffa80c5b0f109a2bf361a82b2dadf17fc3d2a4645",
+  "kernel_source_sha256": "e98624ac96c0d0e81a2f27da4f64437865e220baeaf677300010a752093645d7",
+  "goals_source_sha256": "ab306d849f62fa57a00527140d0ac448da78253f8b39d26a10076923992b5df9",
+  "runner_source_sha256": "5483b2eaba2c46e21c2dac463dec36bdc4842d273aedaf05a7133030140d4edb",
+  "timestamp_unix_seconds": 1796710578,
+  "zig_version": "0.15.2",
+  "target_os": "windows",
+  "target_arch": "x86_64",
+  "optimize": "ReleaseSafe",
+  "logical_cpus": 16,
+  "configuration": "file-backed journal per run in a temporary directory, deleted after hashing and replay",
+  "scope": "Seeded sampling components run on worker threads over memory read through an epoch-pinned view, with their outputs and the run's generator, seed, and stream positions committed to a file-backed journal. The Phase 1 prototype has no Explorer or SAMPLE primitive that draws, so the components are synthetic stand-ins for Explorer walks and die rolls; the Kernel is not accessed concurrently, because concurrent access is not implemented.",
+  "memory_state": "One layered is-a taxonomy generated from graph_seed and written to every journal before the run: each node below the top level has between one and parents_max distinct parents on the next level, with confidences drawn uniformly from the stated range. Before the workers start, the coordinator reads every node's outgoing is-a edges, in the order the Kernel returns them, through one view.",
+  "workload": "Each run has one walker component per walker, named explorer.walk.NN, and one dice component. A walker starts at leaf NN modulo the number of leaves and makes walks_per_walker upward walks of at most max_walk_steps steps; each step draws once from the walker's stream to choose a parent uniformly and multiplies the path confidence by the edge confidence. The dice component rolls a die_faces-sided die dice_rolls times, one draw per roll. A component's output is its draw count, the end-node or face counts, and, for walkers, the bit pattern of the sum of path confidences in walk order. The aggregate is the mean of the walker means, summed in component-name order. The coordinator commits every output as an object description, the aggregate, and the run record in one transaction.",
+  "schedule_note": "A schedule fixes the number of worker threads, the order in which tasks are offered to them, and whether workers yield every yield_every walks or rolls. Workers wait at a start barrier until all of them have been spawned. Shuffled orders are drawn from schedule_seed, the run seed, and the schedule index. The operating system decides which worker takes which task and when; the runner records which workers ran tasks and whether tasks completed in an order other than the one in which they were offered.",
+  "criterion": "Pass for a seed when: (1) every schedule gives a byte-identical journal and identical outputs, and each perturbation gives identical journals under each of its schedules; (2) reopening each journal replays every output and every recorded stream position; (3) adding a draw to one walker or removing a roll from the dice component leaves the draws, output, and recorded position of every other component identical to the unperturbed run, the perturbed component's draws agree with the unperturbed stream at every shared position, and removing a roll lowers the recorded dice position by exactly one; and (4) the shared-stream control gives differing journals under at least one pair of schedules. The evaluation passes when every seed passes.",
+  "perturbation": "added_draw: walker added_draw_walker makes one extra, discarded draw before its first walk. removed_draw: the dice component makes dice_rolls - 1 rolls. Each perturbation runs under every schedule listed in perturbation_schedules and is compared with the unperturbed run under schedule 0.",
+  "controls": "shared_stream: every component draws from one run stream named shared, under a lock, in the order the workers reach it; this violates the per-component rule and is expected to make journals depend on scheduling. The number of distinct shared-stream journals per seed is reported, and the last listed schedule is run a second time with the shared stream; because the repeat is offered the same order, a differing journal there can come only from thread timing. completion_order_sum: the walker means of each unperturbed run are also summed in task-completion order, outside the journal, to show whether floating-point summation order would have changed the aggregate. Only criterion (4) of the shared-stream control is part of the pass criterion; the distinct-journal count, the repeat, and the completion-order sums are reported only.",
+  "spread_definition": "Across seeds, from the unperturbed runs under schedule 0: the minimum, maximum, mean, and sample standard deviation of the aggregate walker mean and of the mean die face, and the number of distinct journal and output digests.",
+  "not_run": "Concurrent Kernel access, sampling from stored distributions, quality checks of sampled values against stored distributions such as the die of Section 11.23 (Phase 2), different machines, operating systems, compilers, or optimization modes within one comparison, and resumption of a run from a mid-run snapshot.",
+  "graph": {
+    "seed": 9120011,
+    "nodes": 24,
+    "leaves": 4,
+    "edges": 38
+  },
+  "first_seed": 1,
+  "seeds": 100,
+  "runs_per_seed": 13,
+  "seeds_passed": 100,
+  "criteria": {
+    "schedules_identical": 100,
+    "replay_reproduced_outputs_and_positions": 100,
+    "perturbations_isolated": 100,
+    "shared_stream_control_detected": 100
+  },
+  "schedules": [
+    {
+      "name": "one-worker-in-order",
+      "workers": 1,
+      "order": "identity",
+      "yield_every": 0,
+      "workers_used_min": 1,
+      "workers_used_max": 1,
+      "runs_completed_out_of_offer_order": 0
+    },
+    {
+      "name": "one-worker-reversed",
+      "workers": 1,
+      "order": "reversed",
+      "yield_every": 0,
+      "workers_used_min": 1,
+      "workers_used_max": 1,
+      "runs_completed_out_of_offer_order": 0
+    },
+    {
+      "name": "four-workers-shuffled",
+      "workers": 4,
+      "order": "shuffled",
+      "yield_every": 0,
+      "workers_used_min": 1,
+      "workers_used_max": 3,
+      "runs_completed_out_of_offer_order": 67
+    },
+    {
+      "name": "eight-workers-shuffled-yielding",
+      "workers": 8,
+      "order": "shuffled",
+      "yield_every": 4,
+      "workers_used_min": 2,
+      "workers_used_max": 8,
+      "runs_completed_out_of_offer_order": 100
+    }
+  ],
+  "controls_result": {
+    "shared_stream_seeds_detected": 100,
+    "shared_stream_distinct_journals_per_seed": {
+      "min": 4,
+      "max": 4,
+      "total": 400,
+      "possible_per_seed": 4
+    },
+    "shared_stream_repeat_seeds_differing": 100,
+    "completion_order_sum_seeds_differing": 71
+  },
+  "perturbed_component_output_changed": {
+    "added_draw": 100,
+    "removed_draw": 100
+  },
+  "spread": {
+    "walker_mean": {
+      "min": 0.33295123514925135,
+      "max": 0.3412414889178914,
+      "mean": 0.3375030751839799,
+      "sample_sd": 0.00204883506886267
+    },
+    "dice_mean": {
+      "min": 3.3741666666666665,
+      "max": 3.6566666666666667,
+      "mean": 3.483283333333334,
+      "sample_sd": 0.05099842375592824
+    },
+    "distinct_journal_digests": 100,
+    "distinct_output_digests": 100
+  },
+  "elapsed_ns": 8204689400,
+  "timing_note": "Single-run diagnostic covering every journaled run, hash, and replay; not a performance comparison.",
+  "results": [
+    {
+      "seed": 1,
+      "journal_sha256": "a9d6238f2ccc6c5cda81a75c0bbc7df1bc617234f19f73d213a9eec41fe89319",
+      "output_sha256": "27f2644c85a801bb4b724a3ed417c5e249c3e1d1c1dc494ab097c056c6c4ab18",
+      "walker_mean": 0.33555284154626186,
+      "dice_mean": 3.4325,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 2,
+      "journal_sha256": "eb1968e092d9a79985ed9233804fc41194a83759c081c195836ded28137dc685",
+      "output_sha256": "0ecd6b5cb5af10429014bbac67760cdadb1cdd0a0e7c152d3c55f701705bf88a",
+      "walker_mean": 0.337247885586277,
+      "dice_mean": 3.4475,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 3,
+      "journal_sha256": "0aff511e5273083ad58b9f6b8604497f6ca0752fe046aa6743f038a7791feccd",
+      "output_sha256": "5ff4466983c9c9e6ecfcd4229e781dc6d6430da4e534594ec0ec85511bca4552",
+      "walker_mean": 0.33513610912325803,
+      "dice_mean": 3.4233333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 4,
+      "journal_sha256": "fe92279aa1c4fa68d19e515d2e1d13ee081e3fe36239048d7f7d9947d913750e",
+      "output_sha256": "e42c21defeb8f9b50a2ef5843519327e00e802be86235c175561898c981d930b",
+      "walker_mean": 0.3361902424305791,
+      "dice_mean": 3.5641666666666665,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 5,
+      "journal_sha256": "4de7620b2c8dc4c12152a66447c28f1db4fdd926f9ad20822dcee8ed81145031",
+      "output_sha256": "ccb18939167d1eab3b8913e3b959871de447d4b7ae637ce9261cbac14df456f1",
+      "walker_mean": 0.3366626942550279,
+      "dice_mean": 3.5658333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 6,
+      "journal_sha256": "fa2110aaea789fe7f123a0e1f1172d572c020d94e255ac39b78d2f58fc8c085a",
+      "output_sha256": "d7f916ab65fc7bbe11dcd505737942fc0d13739d59cec3e6c7370944d1fa6fdd",
+      "walker_mean": 0.3372992592179147,
+      "dice_mean": 3.5433333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        2
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 7,
+      "journal_sha256": "e4adc7555755483e6d998286af31d4828eb4ea51400af998caefb753ec7adea0",
+      "output_sha256": "2af8ab090b4f7fa9e54f529c09a2421e5074a16742ffa5a884a5b9f7cfb8cf36",
+      "walker_mean": 0.3371036995099835,
+      "dice_mean": 3.5341666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 8,
+      "journal_sha256": "d577340b1eae0c5e65daf31af9893972265c714f849fe17534750632566fd1dc",
+      "output_sha256": "62cff0ddebd166b74960599e359f69557f2fc5385c732cba1d6f4f003392ae24",
+      "walker_mean": 0.3340552484612513,
+      "dice_mean": 3.485,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 9,
+      "journal_sha256": "2e7fa55c91f5eba7f5195766354ef735eedccbc337a2b84756ace3577337416d",
+      "output_sha256": "be2817b16d1a7023a9eb1cf32c05afe4ce746b43777341c35e5041e0ff139a48",
+      "walker_mean": 0.33923031375988616,
+      "dice_mean": 3.4608333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 10,
+      "journal_sha256": "3b41f0ef5f306cc9f0f0c3fc1b15db507cd87a73e397b8df01877eb49d261a2f",
+      "output_sha256": "b1097353ac3dd037b5036c922e976491e9cec603bb28e80f459cdcdeb398a44f",
+      "walker_mean": 0.33529763260393647,
+      "dice_mean": 3.45,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 11,
+      "journal_sha256": "c12b2f9d3c03e9c5f83588474951b650c377920b3d4466db07f0b9bfc34fb0e9",
+      "output_sha256": "2b3667ce78b1cc29f6943051c6334d8109f499674166623054bb6ea8cf3a77ab",
+      "walker_mean": 0.3381880613186971,
+      "dice_mean": 3.4591666666666665,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 12,
+      "journal_sha256": "e734354f62653adf1f19ef5c94803a423e17021a49219f1600bafc717b843361",
+      "output_sha256": "0712b9664348b6d2f64ae937da9ce289f75eb22d1c61d0614c3ef4b78bc70fed",
+      "walker_mean": 0.33918077430385346,
+      "dice_mean": 3.535,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 13,
+      "journal_sha256": "3534c317b4b427ab257eff0215c37a59ac03a450f6fc43ec707eb9edab719250",
+      "output_sha256": "d67d5b545e5e233b2a706d8e1ee12f1f2389667925e5fc65d4fd4875eac0dc9c",
+      "walker_mean": 0.33899517866122625,
+      "dice_mean": 3.4833333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 14,
+      "journal_sha256": "a2291c9c920cd52d2be9061026b07537c3d61f5e6b4b71ca490900f7c2058353",
+      "output_sha256": "10af57ff11516d0934236f5f1a5f2432e6b69f899c14dd03d9c0852ebb892f26",
+      "walker_mean": 0.3375667173954733,
+      "dice_mean": 3.5383333333333336,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 15,
+      "journal_sha256": "44d817c5d283509bff2ddd581b391663f62ea70133e3b2c16e94f6d54b12f67e",
+      "output_sha256": "283ecac357823446e1d24f5ee1ede5757c86f6c47ccd387ec2520955567a23e2",
+      "walker_mean": 0.3400326176844734,
+      "dice_mean": 3.5375,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 16,
+      "journal_sha256": "ecd57c4d5ee83cbbe831f1227cb705516409a32808beaf4e96fe6af362e66103",
+      "output_sha256": "2bc03b9c46b0e37f74893e7fd442a6587cae96e6944ab76a6846c4f922beb229",
+      "walker_mean": 0.3380507436639823,
+      "dice_mean": 3.4558333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 17,
+      "journal_sha256": "1ba1f7b755bfe75d881af82a0dae288568f19ee32ed0cfddda8c95c459528a24",
+      "output_sha256": "bc2eabd70785267b3ce41c34fab56972ea862a0c2a85779aea07022a5a0b4dc0",
+      "walker_mean": 0.33961744578498093,
+      "dice_mean": 3.5175,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 18,
+      "journal_sha256": "d277ddf964f0e618500e95a7898d0daec3bfce2957fb0fc23579137646230139",
+      "output_sha256": "7691570946272985aaddb593c5acfbb5b23656fecf55b2d21ba1df027fb48e21",
+      "walker_mean": 0.3375850465500359,
+      "dice_mean": 3.4716666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 19,
+      "journal_sha256": "131f5a637e5026827cae0477a738011a7298579ae5f6e1b65ee5db1fa7cac5e0",
+      "output_sha256": "ca7db15cfa92be2f79c1d3153a9c673075d0865269278fdf6ae14acc69ff9b65",
+      "walker_mean": 0.33961602749691294,
+      "dice_mean": 3.3775,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 20,
+      "journal_sha256": "f28cb7c9680929373575b5b787681b9e9385e8e865e1b0065d2c0cddc085a220",
+      "output_sha256": "4874edc16a05a73875da879a9af2e2cf51ec00bd039bad194bd2da98812eb06d",
+      "walker_mean": 0.339317384368951,
+      "dice_mean": 3.5408333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 21,
+      "journal_sha256": "a5712bd189883e6780accd8de4ac24580a42ab29b37611b564b127fd30502014",
+      "output_sha256": "fb967b8aa28390961452cb80bb25598af982b3f0a5529aab7de02c7adb288250",
+      "walker_mean": 0.3371737501571141,
+      "dice_mean": 3.5516666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 22,
+      "journal_sha256": "e9182c3e9f2b9879c28966d9ec1b937931f9cd10e8cce6bc0e5f301314505fbd",
+      "output_sha256": "97fca177c0b0caeb536fbd8d4f01f511597901a32941aa0553f2044f66dffa4f",
+      "walker_mean": 0.33595986877951955,
+      "dice_mean": 3.4408333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 23,
+      "journal_sha256": "1a75023b3594f1cf8d69614d0eb66d98456338f4c862d3e37284665d01da8c30",
+      "output_sha256": "43bf137d922ddfed6d4b1ff9669a741338796e6eadf3ef58fe68aecca286c9c8",
+      "walker_mean": 0.337918225625923,
+      "dice_mean": 3.5225,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 24,
+      "journal_sha256": "fd6c2afce4ae767a80ab3d0d57c14a088bbcf7e850581d73a4fbde0ffde383b0",
+      "output_sha256": "66015c554a534bfe27f59eec71252c68664e01764b9136a4a8376696c7a14cee",
+      "walker_mean": 0.3379862038224349,
+      "dice_mean": 3.6566666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 25,
+      "journal_sha256": "f938e08bc971595f39c0cc91dd6543e972901ad25f40f5a6931d3ea9dba29259",
+      "output_sha256": "286666744b405708b55ccca5ee8a3d1a3bdea4540acc54a0d58e90178b11c87a",
+      "walker_mean": 0.3339871968369983,
+      "dice_mean": 3.5733333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 26,
+      "journal_sha256": "4208daaed936bdc958ed4c6ecc87ec111c53390be8a583b1c0532951df9078c8",
+      "output_sha256": "40148fc01e5b507af3d02046b9792fcc82a11acfb515f56613ad0b2c915eaf8f",
+      "walker_mean": 0.3332110852852131,
+      "dice_mean": 3.4833333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 27,
+      "journal_sha256": "0945ea0e8bea338e5d97eb5a0d584621f80ec188b4cf5729d8f70887f3b0ac88",
+      "output_sha256": "3191492ee1e0af3ea526d27c27302546f916ff9ceb4a46634a3f660426fd67b2",
+      "walker_mean": 0.3391522590171809,
+      "dice_mean": 3.4325,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 28,
+      "journal_sha256": "3f8fee7eacdd07fc6a79161d8624424d1e7078869f737e06def05302ad135e44",
+      "output_sha256": "91453cfdd1a9ef3a22e6518ef4919a336f828a4c7e04334a665b838c94d356cd",
+      "walker_mean": 0.3365699063014684,
+      "dice_mean": 3.4525,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 29,
+      "journal_sha256": "bf2985ed101cceced3ee233948bd98583427fb5da7ba61f15fa989afd1d640e1",
+      "output_sha256": "748df660d556d5865d015212faeca7e392785041bc95eb60e656e4cdd374aa08",
+      "walker_mean": 0.33455295639226706,
+      "dice_mean": 3.404166666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 30,
+      "journal_sha256": "cda2d101055eb0cc971d12764cbbede75fad6d2ff73502167257bb84a548ccfb",
+      "output_sha256": "d3029d53f377d6f83a3592bd9a41d0b4482c2b9c81033fd10156480b796f3981",
+      "walker_mean": 0.33846852217819334,
+      "dice_mean": 3.5383333333333336,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 31,
+      "journal_sha256": "ecb6b78cdc67c5e71c05a3eb84afbfe105a519981c2dc69d224a04b7adce35a5",
+      "output_sha256": "562e2445de5f83b5d96a5fbd6009f8de024c3ec6657b566151566b6b731ee6c5",
+      "walker_mean": 0.337973552527611,
+      "dice_mean": 3.444166666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 32,
+      "journal_sha256": "eb8e4218ef66fbfdee07471d048794ca6f1d8081eb2b5d0c8623fe13ea39c9fb",
+      "output_sha256": "7e744ea3f1b1951ad49510f80fde586703e2b48ef59476dfaa5e672e33e46a13",
+      "walker_mean": 0.3350230485885996,
+      "dice_mean": 3.4575,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 33,
+      "journal_sha256": "e5f7d69d61faf2de8a24dcce7e94d5a5f6579c1e029603c8d2685a7ebddfb8be",
+      "output_sha256": "31761289b1dd8a22432bddc77d6979dfd2a4878d7e5e887993ba09fea31f6d7d",
+      "walker_mean": 0.33357757212327505,
+      "dice_mean": 3.464166666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 34,
+      "journal_sha256": "93a61248ef9d80f274e8267bfb6175e88b9474f2fb3cf9c7f3fdd59d63afc09a",
+      "output_sha256": "d25ac318f0daf42a112ba9ca39568873ed933a2e7201121a3340dce3b0652c0a",
+      "walker_mean": 0.340424203572461,
+      "dice_mean": 3.4316666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 35,
+      "journal_sha256": "68c4e41b40ad7b6fd6ad5a26f6afc240d1c948abbe241f1f9a7ba9caf062fe4e",
+      "output_sha256": "fac17a7888b38a4c700d77bdf3d4f59de6c7a1f5ae70f66a4c7eef0d61f425ed",
+      "walker_mean": 0.33976676571935344,
+      "dice_mean": 3.6008333333333336,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 36,
+      "journal_sha256": "a927ba0fe6044de739a1048a9e68d88cfc8e39a5e9aad3fbbdd4c4937eba1ae7",
+      "output_sha256": "81d0e7b7fe383874d103bc3de3d1211149b930832408911842738ccb50a2fd33",
+      "walker_mean": 0.3370946463905347,
+      "dice_mean": 3.4808333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 37,
+      "journal_sha256": "685948128fc098a4d9ed475092d8216320b30386dc23befe96655c4dafc291ff",
+      "output_sha256": "d5f75e9a9a2353bdc905ca5a1550a10cdb622370f126fb83a01beda44524a74d",
+      "walker_mean": 0.34045682489725465,
+      "dice_mean": 3.4583333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 38,
+      "journal_sha256": "64493bebd24337dcbe158594e18e376fe7792882bfbe6ad4a0a04faaf9821cab",
+      "output_sha256": "70526a239004475a86fe719a62dbdf98ec5abb1cc2ecc4e76b97f0b61cc888ab",
+      "walker_mean": 0.3411633845251904,
+      "dice_mean": 3.421666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 39,
+      "journal_sha256": "67eddaa64a02b83e04211061fb32ef736906ac2916bc922bd86f6af20a8eeba1",
+      "output_sha256": "1c9600bdf19c99b8e42dbf1db9be6a9ae39858639a2dc0916ca288e4a75a6c49",
+      "walker_mean": 0.33831641418966774,
+      "dice_mean": 3.5225,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 40,
+      "journal_sha256": "ced1fd30f2bad8837eceab5f7005581b092be5674a78c4ad12b352e6b1548d12",
+      "output_sha256": "f6c37d13097dba7dfd17c165de9bb70e67f6bb1f4851fc423a096f29b74e5304",
+      "walker_mean": 0.3380289004090256,
+      "dice_mean": 3.5016666666666665,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 41,
+      "journal_sha256": "0ecb485cea50acf5f761289497fbdb0efbed76473400f8443cfa76468d98e9f9",
+      "output_sha256": "f02ebdac41610d72141beeea5e269ed10489e46d4093725e362c3c3ebb709da8",
+      "walker_mean": 0.33790135377776714,
+      "dice_mean": 3.465,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 42,
+      "journal_sha256": "f65c194f9f626b38af997d4061bddbf98457757ebcee36c2dd41e99e9e6e1a60",
+      "output_sha256": "cf915fd718a13a314f3d6dda1e385c1c3b217e57166e8e77aa9c7be8d781bb9d",
+      "walker_mean": 0.3383198222300765,
+      "dice_mean": 3.4058333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 43,
+      "journal_sha256": "f20c09abf9e4811e49bf688db99abf30b725d5717c35a33aaad847f03217dec8",
+      "output_sha256": "d869b88352062671264942942481b7a7be6c7e8a8707c4662d839ba84a5afdc5",
+      "walker_mean": 0.33859573051998787,
+      "dice_mean": 3.4775,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 44,
+      "journal_sha256": "3745c2afa6e1f9d5b40e1fc8ab833fc86f60188313bf4c3190ceb556adf3b453",
+      "output_sha256": "a6f285c8fe70e5acb7ac26847e403c7dcb28d57730423a7103932c9ca37979f3",
+      "walker_mean": 0.34031267023146006,
+      "dice_mean": 3.4458333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 45,
+      "journal_sha256": "cd34a2da538bff62ec40fb2e53a54005989a055343b4733c66c38655415ca7a5",
+      "output_sha256": "c49f9c0f544ee7a24b803b971ba4c19147b39a51a8080e03e67eba63313e4de5",
+      "walker_mean": 0.33295123514925135,
+      "dice_mean": 3.56,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 46,
+      "journal_sha256": "27e7244b5dd73ca750d96c4269a624514356b364349a7b34908c59771ebc50ce",
+      "output_sha256": "d8e28b2edddd136c554df8e74e609b29271e5bfb1afcb0c2b6ea7e4cca94a375",
+      "walker_mean": 0.33697442299189895,
+      "dice_mean": 3.53,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 47,
+      "journal_sha256": "fb2f2ff6f2eedd316cede70e40cb63f48b871f9e03e4342642f972652b2d1012",
+      "output_sha256": "dee64bc53560eae2f1d555e8ae44c355bc07ed64e351ca10a7a3135477a721c3",
+      "walker_mean": 0.33295478928113376,
+      "dice_mean": 3.525,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 48,
+      "journal_sha256": "e020e9b2981246459cfb65b2bf8de5f769ce7418d14cff79d3f62f5a9b28c1b3",
+      "output_sha256": "e55a1804dbc2a15713659c75f09f3b97cb96014bdd049422be7c61331ffb39b9",
+      "walker_mean": 0.338128105409468,
+      "dice_mean": 3.5475,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 49,
+      "journal_sha256": "ed5ee4a8e7834fbfed07b53aa773cfa7023cb618073fbcf4d85bcb23b33c3a39",
+      "output_sha256": "a47b75b16f19c95c0c62d488a90f96d6bb54336ebcd4acabd10ba43661472025",
+      "walker_mean": 0.3381863030682295,
+      "dice_mean": 3.4133333333333336,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 50,
+      "journal_sha256": "1e04455901d41db341a2bf82858fd36fe40ac678c10d4fcf11fe3a63f858d5e0",
+      "output_sha256": "bf1de3879a2bcd5998351c6f10d9e315afaff6a1cea02bdae3a0bd4ae9cf474c",
+      "walker_mean": 0.3362804024812102,
+      "dice_mean": 3.5283333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 51,
+      "journal_sha256": "466e60848c9cd919b02cfa0910c71f76b6a2d23a4c422741f8817b2095917115",
+      "output_sha256": "1679da0fbe005e0a0911084a70f6e5025be316cc5f931c83247a49ee42ade412",
+      "walker_mean": 0.33669799801680944,
+      "dice_mean": 3.385,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 52,
+      "journal_sha256": "c10a4c6155588e5a96c2bd705a4f9d1c24c4c4b305ee401c5774697ffc9fec18",
+      "output_sha256": "c3eadae652a1220fc5816a72519c044dd2465e70fa1628de20cde76dd73c4b8c",
+      "walker_mean": 0.3359852219217038,
+      "dice_mean": 3.4975,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 53,
+      "journal_sha256": "1404639690698c48dee7ad49e04986dceee05a38807614ba084b7b68bdc0caac",
+      "output_sha256": "6e1e550c2ffa68a55494d71fa2e43857b1863721f873b071cdab2879b5210892",
+      "walker_mean": 0.3412414889178914,
+      "dice_mean": 3.4541666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 54,
+      "journal_sha256": "3f399acb054395845a4f7757774e07ae061d55bc70c52de2f3a7d806be9f3fcb",
+      "output_sha256": "b26c8943fb244d04de2f09c78739c0d3a5ba5167b6a2de5882e9ffff301e5845",
+      "walker_mean": 0.3363733067019979,
+      "dice_mean": 3.4475,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 55,
+      "journal_sha256": "818835e161460594b43a6259044a9dd828c8e01c11d3911fcf0267a4de955bdc",
+      "output_sha256": "0155b34e23e78b368fb42c7cf1c2ef54b5136cc0a3bac0130b08da0424074bd5",
+      "walker_mean": 0.3396533990003015,
+      "dice_mean": 3.495833333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 56,
+      "journal_sha256": "8e971a5b89e0565156e36dfc08775c5162e610f79e8a277750bde0d90a4999c6",
+      "output_sha256": "f3a0fc8986ff2339c7631dfc0cf9a1dc96d06828546379397a87229c66bf93f6",
+      "walker_mean": 0.3376713980428641,
+      "dice_mean": 3.4325,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        4
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 57,
+      "journal_sha256": "b83d1674b5ea98d9a196dd8590317351806c2531ae13cddbb2e8da414f532a8d",
+      "output_sha256": "5907c42a1ce05bbf843aa37fe472cd557f717ece79b3113395e77b5f7c908da4",
+      "walker_mean": 0.3363836875515134,
+      "dice_mean": 3.5658333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 58,
+      "journal_sha256": "5aa5963d85d1e3aa038061588e00e0a7320431a7686b2bf4814a5584b2e3e7e2",
+      "output_sha256": "cab1b6d380f98f24a19b67cecd1880256d10d375b4c3679d8cceaf5f64ddbcfa",
+      "walker_mean": 0.33974909262161734,
+      "dice_mean": 3.5275,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 59,
+      "journal_sha256": "313c9f9752a39c6226b84ede60e94bc5f83f6210fa16aad1fe21ccc530154bb0",
+      "output_sha256": "50d282eace9caf9ede84752c0e5f82386c657616cb523b8921f63a6c2e4ecda4",
+      "walker_mean": 0.3391427139333571,
+      "dice_mean": 3.4341666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 60,
+      "journal_sha256": "3ea9a5fd2d65f686d8488fd5e0e6a1c33bc6cdea47fb8578f6ef3624941dd2ee",
+      "output_sha256": "8d073a47e3d786d8502e0eac841c83d911ac84f5e9fb5fe4b99f26d5704bda16",
+      "walker_mean": 0.3394720688627442,
+      "dice_mean": 3.4775,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        8
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 61,
+      "journal_sha256": "09fb849cc9731090d9f2017d06a22d1274bef0ee0c45b57abb5796932d0928da",
+      "output_sha256": "1f92dc2d0835d533ea69fff76454b279275b0f6dad9d2e3d3aaf1299d8d2176f",
+      "walker_mean": 0.3404848051090908,
+      "dice_mean": 3.4766666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        1,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 62,
+      "journal_sha256": "100e2885138dfe4e734a3f60f3e8dc30d3cd9bdd7e5c68135029ee7aca5a13c7",
+      "output_sha256": "b6b133c0ac4a2efa9d72607a6fc5834967ec0d3113536c2450208336ed2c64ed",
+      "walker_mean": 0.3395702163407295,
+      "dice_mean": 3.525,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 63,
+      "journal_sha256": "8f0196b0115439d5789fff84abafe15394fbd7a0246cc57f376b0aa44a021501",
+      "output_sha256": "c5b0e64553a1910eb2778d9e39a4dbaa42268c288cd0eaa60363d87ce77bf47b",
+      "walker_mean": 0.3336327406234747,
+      "dice_mean": 3.466666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        1,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 64,
+      "journal_sha256": "00e78d9df9e768b1495ee0fc8191311f1700ca1db30b2b43d86f2a19193efc4e",
+      "output_sha256": "24afd0807af7fa08ef2ac5c996881cfd0fa9643ec7a1408517dddf31ae25bd84",
+      "walker_mean": 0.33873335207950306,
+      "dice_mean": 3.4808333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 65,
+      "journal_sha256": "eaa71a370d96086bd8b3bbd4cb0c223b0380027f954930ddf400105018463dd1",
+      "output_sha256": "91866d762407fc48d71ffd9201389e54a8bdcba2e3c7a99709d6aa3a6275ea95",
+      "walker_mean": 0.33689936830631634,
+      "dice_mean": 3.4691666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 66,
+      "journal_sha256": "61b3866f0c0f0db943cd9664685313906949187918861278d22b2a190283b4de",
+      "output_sha256": "4077731cf3fd4ccac8d7ffe3499a5de45f0db512ffb315de8913eedc2d3ae516",
+      "walker_mean": 0.34111129503563026,
+      "dice_mean": 3.4258333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 67,
+      "journal_sha256": "4821d882fa75fa784bce3ff175952998ca6783db5938340e64dcc41aec8096d7",
+      "output_sha256": "d0d1dfb17c3e47904476aae1df76eb1b8a06e2a7cf24ce38f748b0112da825c1",
+      "walker_mean": 0.3350772458648244,
+      "dice_mean": 3.4458333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 68,
+      "journal_sha256": "694376f7b9d2f491af6ea6c966789d39e48d8e58c4876d0de36a42a6e552151f",
+      "output_sha256": "6979d587c320f18a0883eade1b27387d4dc7ba2393b721b5198c652e06760d38",
+      "walker_mean": 0.3391015171358512,
+      "dice_mean": 3.4875,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        1,
+        8
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 69,
+      "journal_sha256": "1121d8a0fa93cd24317b6e93f6cf1af7ca1e49fdf33634dca70126be648597ab",
+      "output_sha256": "4ca58f44552f2f6595997541cb949d8091ff2e115f3e1a37bdd522484a712913",
+      "walker_mean": 0.3387573150346362,
+      "dice_mean": 3.5008333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 70,
+      "journal_sha256": "15cac7ffa1db42ecf66e53a7416e4fe5c82af4ff8c2cf5ba4c08b38041f5fcf1",
+      "output_sha256": "a93b68d7541b2b8cf77eae4c3f56228987ccd710096ec9e9cc97eedeb0525c06",
+      "walker_mean": 0.3373937261495921,
+      "dice_mean": 3.4225,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 71,
+      "journal_sha256": "635eb9f5085f37b0a9b405a632a18646e6112beaa8c39f245f2385162fda3507",
+      "output_sha256": "7c669f656b85cf7940ae4e4f9b250732d75be3b2addb1977736866bed5ea7318",
+      "walker_mean": 0.33552705081432993,
+      "dice_mean": 3.4741666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 72,
+      "journal_sha256": "0f5b16c6e0831b2de7adc9c646e7f9f7a9bdab15bc5ee0e293decf3e72bc4653",
+      "output_sha256": "a2b4454f8d43553f567a16315425ec8f8fd9633f0f3f3cb97d0be1b31519b40b",
+      "walker_mean": 0.3399461446754241,
+      "dice_mean": 3.5008333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 73,
+      "journal_sha256": "7092739acf89db63f3733af5dbe5b20e8dbd1c94826c9640f0ec22ec6344dd9c",
+      "output_sha256": "e0a9b0f868e66d2e8da09f01937e78ee320dd4e6e67ee95c90b4888a11cb8fac",
+      "walker_mean": 0.33707481070141315,
+      "dice_mean": 3.4358333333333335,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 74,
+      "journal_sha256": "89933bc5b120dd08b6c95a09efb479543dc9486fc6bb9b719f3b522ca6bc83d1",
+      "output_sha256": "aec4cf989ca97f6b7d2118b3a225647135e70592237dc45892a2930a945734cf",
+      "walker_mean": 0.3365316873959466,
+      "dice_mean": 3.495,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 75,
+      "journal_sha256": "664c85072bb2e6e715262a4e8b72ee76e111b2189aa5662bfad2cfc049aad732",
+      "output_sha256": "a7a196fb2ac35a2174e2c476c9dfcb8d2d40cadafdb17c115e502ff422fdfad0",
+      "walker_mean": 0.3358592661969982,
+      "dice_mean": 3.475,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 76,
+      "journal_sha256": "7bba498cf26e5b0e9e53800ec8d4e7287ee096328e0e10c31723d8e2dd556d39",
+      "output_sha256": "a88e88140d5394fc755eba40d4ba96211ccbc7d00dc01bf169a70ade1d1a7c83",
+      "walker_mean": 0.33411904333389053,
+      "dice_mean": 3.3741666666666665,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 77,
+      "journal_sha256": "e401741fdb4193eb043e75de6cdad60d111302e8962c861e1ce69f0f772f6a09",
+      "output_sha256": "a78007b39410ffb2bf18f5d6b39666a240e7588c5b62bcef5d39d19c00e03d1b",
+      "walker_mean": 0.3354595739738599,
+      "dice_mean": 3.5416666666666665,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 78,
+      "journal_sha256": "3adfab7fe5f643d1c3167a45b6ea321dd86066bef5d1218add79d362136a8203",
+      "output_sha256": "b67410ce7008f2f9370ccea6aab3998640ac3acb96cbf518f91e3ea7c011b02f",
+      "walker_mean": 0.3359086530234119,
+      "dice_mean": 3.515,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 79,
+      "journal_sha256": "1bed4c9d8bcc2f5291f825555d7ef2b29f379c2c6532312d85ceac11ba730166",
+      "output_sha256": "387662fc6fc34ecee42ae42725d50b05a3c88bda37097d6a72676869e737b254",
+      "walker_mean": 0.3376913975669531,
+      "dice_mean": 3.424166666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 80,
+      "journal_sha256": "d47102daedd5e7971048fc2fa27ecedd35b4394425288d17032d93547969a642",
+      "output_sha256": "38c7256f927454690ba479d610ed5c01af3d92ddf2c3ccb8fd9ede9fbe9078c0",
+      "walker_mean": 0.33693699508088737,
+      "dice_mean": 3.4058333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 81,
+      "journal_sha256": "2e73c0109c1a66f0716b9cd7b91c71ea311019ccef467cfe4ac879035ab31d36",
+      "output_sha256": "f19928c90f6224046dc10324925d8f2424ed39db38a8c3e13c6f7c97aee815ec",
+      "walker_mean": 0.3390481619173403,
+      "dice_mean": 3.4133333333333336,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 82,
+      "journal_sha256": "3eb6940357f0452c9eb1eaee2601a5cd22ee783fced7998ad2a8f70d0f57b35b",
+      "output_sha256": "52aa8b9c45614735616b553770e726d96d8564efdb4f2b24591e8f4616df7959",
+      "walker_mean": 0.33716526999064467,
+      "dice_mean": 3.5425,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 83,
+      "journal_sha256": "d57f8ee841c51b2876105caacf2c61eb968d0b63ac5c70abeab94c55f99ea9f2",
+      "output_sha256": "746ef76ab05ecfe04a91fd07fca8038b177c2e740e257fbe18eddda0a354e624",
+      "walker_mean": 0.33980669970079885,
+      "dice_mean": 3.4875,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 84,
+      "journal_sha256": "8d8dd0c3f393565dd7e33fe4157cc72407a6fd292168f1247d96102330bd1fed",
+      "output_sha256": "c8345d7f5d89d8d0d4f0b517bfb38419611840ddb2565558f63a5e4be95f692f",
+      "walker_mean": 0.3384081527079023,
+      "dice_mean": 3.4908333333333332,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 85,
+      "journal_sha256": "29b74752a9bb8510c1901621e38b9e938216622b1a87f54943d6dc6eebe401d2",
+      "output_sha256": "f6c23b99567fc1ca5621769281cf809b2798658b5bf89b590114a4e2b7605c3f",
+      "walker_mean": 0.33533162470548733,
+      "dice_mean": 3.5083333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 86,
+      "journal_sha256": "744c93d619b41b9972b16dc21c0d9df7534142393f17164e5b8d1afd3bb5efe2",
+      "output_sha256": "cd21cf7f95a9b5d499a35c943b14a8dc3441796431cbe7b13bd76543016b86c7",
+      "walker_mean": 0.3398991972492625,
+      "dice_mean": 3.4341666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 87,
+      "journal_sha256": "210aea22450ad94330233f3073dae8979ecbac2ce0f2dfcec55331d74b94ac0e",
+      "output_sha256": "1bacf8263bbc7e80ebfb11ecea6eea0523ce721e686ef4932b22c84d8dca7192",
+      "walker_mean": 0.3399892575132201,
+      "dice_mean": 3.495,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 88,
+      "journal_sha256": "e691db63e8bfe982f70752fb6628805037a2d5fa0fe5e53471b94d4fdd304081",
+      "output_sha256": "b53c68db133b360abc38871fef132674b67b0ed8b73a19742433c9d4c2c713a5",
+      "walker_mean": 0.33411571882231783,
+      "dice_mean": 3.5108333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 89,
+      "journal_sha256": "afbdfd8ed0f046d502c6c546e916fae4c42c0f6b5e320e5d17d560a9a06df2f6",
+      "output_sha256": "1c82a6b190f8322005604275601758f455a3c8e106f1c78e7ee76584e183b518",
+      "walker_mean": 0.3356208345219751,
+      "dice_mean": 3.46,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 90,
+      "journal_sha256": "6da4534e015ac667e055984819ff1afac04078e9ae2cfd6a9a999e9bbc7b1100",
+      "output_sha256": "9062643b013cf4c4a3502147f6b14f2003efa2e76d24f0d816ab3aca7850cf60",
+      "walker_mean": 0.3368728402202747,
+      "dice_mean": 3.415,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 91,
+      "journal_sha256": "ef112f8619e64dc13f2b6a1c2cb60c0d1d9e64a500ee5b4cf21928cd2b6c26fd",
+      "output_sha256": "c2338e36ca544c0011a1befdeb34994f41efb40c9067033ec16cd7b0c07150c8",
+      "walker_mean": 0.33718906538390936,
+      "dice_mean": 3.453333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 92,
+      "journal_sha256": "d3537b4af680c78c060a6a2ce74b17b23b6d112635ee84c7ca3910698937bce0",
+      "output_sha256": "8bc71a8ef83a9554bca137bd736d13d2582d95c3f38d9855a6ff176c76fe7694",
+      "walker_mean": 0.3374166822572924,
+      "dice_mean": 3.465,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 93,
+      "journal_sha256": "adda66608c2247e48a5d7af822a88b6c151e9f7a77a12426d2fe0308e421efab",
+      "output_sha256": "7a6681859f965de7fd188275fe053e10e74a9b9084d23b0fb387a9ed31ef6cdd",
+      "walker_mean": 0.3395420696666099,
+      "dice_mean": 3.4833333333333334,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 94,
+      "journal_sha256": "862797835760fa0d49a3d568ff6ee81a64b5832513c082bf5cf9c021d297b2e3",
+      "output_sha256": "d8df1aefc6ab359ecef86d893bfa4c8be56f2c185551a6cd60ef4b4bd4ae488b",
+      "walker_mean": 0.3377091188826388,
+      "dice_mean": 3.486666666666667,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 95,
+      "journal_sha256": "bf93240885fd13000ae4af56cb36caa56a764c26ee5db26dd81153473ab4eeac",
+      "output_sha256": "7844d9f8d18e8fc8b03d43c1d2c5a2e030d542f317e3497b70f61153d93ece7d",
+      "walker_mean": 0.3359100777190092,
+      "dice_mean": 3.505,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        5
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 96,
+      "journal_sha256": "329a242f3e854b050c288f4f37575294509dd28abe7fdf69b9816359ab5c0462",
+      "output_sha256": "068e14c3fa02ebc58ab9e51c59a1c8bdaf79d87b646d8e0af54c65c58fcf88c9",
+      "walker_mean": 0.3331949943789632,
+      "dice_mean": 3.4908333333333332,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 97,
+      "journal_sha256": "e76996f4ebee3a17a4ec1267c8b52946f301f0a2e9489e6a5ab385418584a069",
+      "output_sha256": "728a13323fca677619407e73f1cbc4e0fc3222a48bd76db921a3c568bdaefbdc",
+      "walker_mean": 0.3378095582001696,
+      "dice_mean": 3.4966666666666666,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        7
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 98,
+      "journal_sha256": "30c4586968834df8fa037a21169baea56deda286351742e06105a13688873dce",
+      "output_sha256": "bf5f686aebd5c378ad15803689293ba9ca238f7c574ffbf175fc07d9b37481dd",
+      "walker_mean": 0.340547441887809,
+      "dice_mean": 3.513333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 99,
+      "journal_sha256": "92b4ec1943966e2b3cabf7749524dc203c1b695156391c95f2c581f99d534ebd",
+      "output_sha256": "b26d6c05ca414a25a9e6baa05317a6baa5ffb70f8452698d107ac4270a73bc7a",
+      "walker_mean": 0.33927057162342994,
+      "dice_mean": 3.5225,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": false,
+      "workers_used": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    },
+    {
+      "seed": 100,
+      "journal_sha256": "3205384670199964a8a07e5b9eb418a020343fce3a3c41b740935fbb7e6f56ec",
+      "output_sha256": "d88043bd5b12a3f8b064cf12a25b8f438090add089e443083ff5d79fb5eb76bc",
+      "walker_mean": 0.3379375548326346,
+      "dice_mean": 3.533333333333333,
+      "schedules_identical": true,
+      "replay_mismatches": 0,
+      "added_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": -1,
+        "journals_identical_across_schedules": true
+      },
+      "removed_draw": {
+        "other_components_differing": 0,
+        "stream_prefix_agrees": true,
+        "output_changed": true,
+        "position_drop": 1,
+        "journals_identical_across_schedules": true
+      },
+      "shared_stream_detected": true,
+      "shared_stream_distinct_journals": 4,
+      "shared_stream_repeat_differs": true,
+      "completion_order_sum_differs": true,
+      "workers_used": [
+        1,
+        1,
+        2,
+        6
+      ],
+      "completion_reordered": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "passed": true
+    }
+  ]
+}
